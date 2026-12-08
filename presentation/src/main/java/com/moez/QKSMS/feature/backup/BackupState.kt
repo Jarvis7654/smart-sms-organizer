@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.backup
 
@@ -28,4 +28,7 @@ data class BackupState(
     val showSelectedBackupError: Boolean = false,
     val selectedBackupDetails: String? = null,
     val showStopRestoreDialog: Boolean = false,
+    val autoBackupFrequency: Int = 0,
+    val autoBackupSummary: String = "",
+    val lastBackupSummary: String = "",
 )

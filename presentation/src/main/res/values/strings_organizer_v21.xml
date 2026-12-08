@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SMS Organizer v2.1 parity: inline OTP, balance, mute promos, auto-clean, auto-backup -->
+    <string name="otp_inline_copy">Copy %1$s</string>
+    <string name="transaction_amount_with_balance">%1$s · Bal %2$s</string>
+    <string name="settings_mute_promotions_title">Mute Offers &amp; Spam</string>
+    <string name="settings_mute_promotions_summary">Silence notifications for promotional and spam messages</string>
+    <string name="settings_auto_delete_promotions_title">Auto-delete Offers &amp; Spam</string>
+    <string name="settings_auto_delete_promotions_summary">Automatically delete unstarred promotional and spam messages older than 30 days</string>
+    <string name="backup_auto_title">Auto-backup</string>
+    <string name="backup_auto_off">Off</string>
+    <string name="backup_last_title">Last backup</string>
+    <string name="backup_last_never">Never</string>
+    <string-array name="auto_backup_frequencies">
+        <item>Off</item>
+        <item>Daily</item>
+        <item>Weekly</item>
+        <item>Monthly</item>
+    </string-array>
+</resources>

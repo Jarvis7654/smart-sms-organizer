@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.backup
 
@@ -24,6 +24,8 @@ import io.reactivex.Observable
 
 interface BackupView : QkViewContract<BackupState> {
     fun setBackupLocationClicks(): Observable<*>
+    fun autoBackupClicks(): Observable<*>
+    fun autoBackupFrequencySelected(): Observable<Int>
     fun restoreClicks(): Observable<*>
 
     fun backupClicks(): Observable<*>
@@ -45,4 +47,5 @@ interface BackupView : QkViewContract<BackupState> {
 
     fun selectFolder(initialUri: Uri)
     fun selectFile(initialUri: Uri)
+    fun showAutoBackupPicker(currentFrequency: Int)
 }

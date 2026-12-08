@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.backup
 
@@ -28,6 +28,8 @@ import dev.octoshrimpy.quik.common.util.DateFormatter
 import dev.octoshrimpy.quik.common.util.extensions.makeToast
 import dev.octoshrimpy.quik.interactor.PerformBackup
 import dev.octoshrimpy.quik.repository.BackupRepository
+import dev.octoshrimpy.quik.util.Preferences
+import dev.octoshrimpy.quik.worker.AutoBackupWorker
 import io.reactivex.android.schedulers.AndroidSchedulers
 import io.reactivex.rxkotlin.plusAssign
 import io.reactivex.schedulers.Schedulers
@@ -39,7 +41,8 @@ class BackupPresenter @Inject constructor(
     private val context: Context,
     private val dateFormatter: DateFormatter,
     private val navigator: Navigator,
-    private val performBackup: PerformBackup
+    private val performBackup: PerformBackup,
+    private val prefs: Preferences
 ) : QkPresenter<BackupView, BackupState>(BackupState()) {
 
     init {
@@ -52,6 +55,23 @@ class BackupPresenter @Inject constructor(
             .sample(16, TimeUnit.MILLISECONDS)
             .distinctUntilChanged()
             .subscribe { progress -> newState { copy(restoreProgress = progress) } }
+
+        val freqLabels = context.resources.getStringArray(R.array.auto_backup_frequencies)
+        disposables += prefs.autoBackupFrequency.asObservable()
+            .subscribe { freq ->
+                val label = freqLabels.getOrElse(freq) { freqLabels.first() }
+                newState { copy(autoBackupFrequency = freq, autoBackupSummary = label) }
+            }
+
+        disposables += prefs.lastBackupTime.asObservable()
+            .subscribe { ts ->
+                val summary = if (ts > 0L) {
+                    dateFormatter.getDetailedTimestamp(ts)
+                } else {
+                    context.getString(R.string.backup_last_never)
+                }
+                newState { copy(lastBackupSummary = summary) }
+            }
     }
 
     override fun bindIntents(view: BackupView) {
@@ -61,6 +81,21 @@ class BackupPresenter @Inject constructor(
             .observeOn(AndroidSchedulers.mainThread())
             .autoDisposable(view.scope())
             .subscribe { view.selectFolder(backupRepo.getBackupPathUriForPicker()) }
+
+        view.autoBackupClicks()
+            .observeOn(AndroidSchedulers.mainThread())
+            .autoDisposable(view.scope())
+            .subscribe { view.showAutoBackupPicker(prefs.autoBackupFrequency.get()) }
+
+        view.autoBackupFrequencySelected()
+            .autoDisposable(view.scope())
+            .subscribe { freq ->
+                if (freq != Preferences.AUTO_BACKUP_OFF && backupRepo.getBackupDocumentTree() == null) {
+                    newState { copy(showLocationRationale = true) }
+                }
+                prefs.autoBackupFrequency.set(freq)
+                AutoBackupWorker.schedule(freq)
+            }
 
         view.restoreClicks()
             .withLatestFrom(

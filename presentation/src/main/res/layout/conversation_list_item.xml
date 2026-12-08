@@ -84,11 +84,31 @@
         android:textSize="13sp"
         android:textStyle="bold"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/otpCopyChip"
         app:layout_constraintEnd_toStartOf="@id/scheduled"
         app:layout_constraintStart_toStartOf="@id/title"
         app:layout_constraintTop_toBottomOf="@id/snippet"
         tools:text="Rs 1,250"
+        tools:visibility="visible" />
+
+    <dev.octoshrimpy.quik.common.widget.QkTextView
+        android:id="@+id/otpCopyChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/otp_copy_button"
+        android:paddingStart="12dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="4dp"
+        android:textColor="@color/white"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="@id/title"
+        app:layout_constraintTop_toBottomOf="@id/amount"
+        tools:text="Copy 482910"
         tools:visibility="visible" />
 
     <ImageView

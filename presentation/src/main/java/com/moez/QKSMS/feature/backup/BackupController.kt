@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.backup
 
@@ -66,6 +66,7 @@ class BackupController : QkController<BackupControllerBinding, BackupView, Backu
 
     private val documentTreeSelectedSubject: Subject<Uri> = PublishSubject.create()
     private val documentSelectedSubject: Subject<Uri> = PublishSubject.create()
+    private val autoBackupFrequencySubject: Subject<Int> = PublishSubject.create()
 
     private val stopRestoreDialog by lazy {
         AlertDialog.Builder(activity!!)
@@ -201,9 +202,20 @@ class BackupController : QkController<BackupControllerBinding, BackupView, Backu
         selectedBackupDetailsDialog.setShowing(state.selectedBackupDetails != null)
 
         stopRestoreDialog.setShowing(state.showStopRestoreDialog)
+
+        if (state.autoBackupSummary.isNotEmpty()) {
+            binding.autoBackup.summary = state.autoBackupSummary
+        }
+        if (state.lastBackupSummary.isNotEmpty()) {
+            binding.lastBackup.summary = state.lastBackupSummary
+        }
     }
 
     override fun setBackupLocationClicks(): Observable<*> = binding.location.clicks()
+
+    override fun autoBackupClicks(): Observable<*> = binding.autoBackup.clicks()
+
+    override fun autoBackupFrequencySelected(): Observable<Int> = autoBackupFrequencySubject
 
     override fun restoreClicks(): Observable<*> = binding.restore.clicks()
 
@@ -237,6 +249,17 @@ class BackupController : QkController<BackupControllerBinding, BackupView, Backu
         openDocument.launch(QkActivityResultContracts.OpenDocumentParams(
                 mimeTypes = listOf("application/json", "application/octet-stream"),
                 initialUri = initialUri))
+    }
+
+    override fun showAutoBackupPicker(currentFrequency: Int) {
+        AlertDialog.Builder(activity!!)
+            .setTitle(R.string.backup_auto_title)
+            .setSingleChoiceItems(R.array.auto_backup_frequencies, currentFrequency) { dialog, which ->
+                autoBackupFrequencySubject.onNext(which)
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.button_cancel, null)
+            .show()
     }
 
 }

@@ -127,6 +127,22 @@
                 app:summary="@string/backup_location_summary" />
 
             <dev.octoshrimpy.quik.common.widget.PreferenceView
+                android:id="@+id/autoBackup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:icon="@drawable/ic_event_black_24dp"
+                app:title="@string/backup_auto_title"
+                app:summary="@string/backup_auto_off" />
+
+            <dev.octoshrimpy.quik.common.widget.PreferenceView
+                android:id="@+id/lastBackup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:icon="@drawable/ic_backup_black_24dp"
+                app:title="@string/backup_last_title"
+                app:summary="@string/backup_last_never" />
+
+            <dev.octoshrimpy.quik.common.widget.PreferenceView
                 android:id="@+id/restore"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

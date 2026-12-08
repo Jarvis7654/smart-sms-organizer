@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.repository
 
@@ -150,6 +150,7 @@ class BackupRepositoryImpl @Inject constructor(
             inputStream.use { stream ->
                 stream.write(json)
             }
+            prefs.lastBackupTime.set(now())
         } catch (e: Exception) {
             Timber.w(e)
         }

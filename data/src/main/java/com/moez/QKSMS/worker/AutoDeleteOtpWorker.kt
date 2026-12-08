@@ -43,6 +43,7 @@ class AutoDeleteOtpWorker(appContext: Context, workerParams: WorkerParameters) :
     companion object {
         const val WORK_NAME = "AutoDeleteOtpWorker"
         private const val OTP_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000
+        private const val PROMO_MAX_AGE_MILLIS = 30L * 24 * 60 * 60 * 1000
 
         fun schedule() {
             WorkManager.getInstance().enqueueUniquePeriodicWork(
@@ -58,37 +59,46 @@ class AutoDeleteOtpWorker(appContext: Context, workerParams: WorkerParameters) :
     @Inject lateinit var messageRepo: MessageRepository
 
     override fun doWork(): Result {
-        if (!prefs.autoDeleteOtps.get()) return Result.success()
+        val deleteOtps = prefs.autoDeleteOtps.get()
+        val deletePromos = prefs.autoDeletePromotions.get()
+        if (!deleteOtps && !deletePromos) return Result.success()
 
-        val cutoff = System.currentTimeMillis() - OTP_MAX_AGE_MILLIS
+        val now = System.currentTimeMillis()
+        if (deleteOtps) {
+            pruneCategory(MessageClassifier.CATEGORY_OTP, now - OTP_MAX_AGE_MILLIS)
+        }
+        if (deletePromos) {
+            pruneCategory(MessageClassifier.CATEGORY_OFFERS, now - PROMO_MAX_AGE_MILLIS)
+            pruneCategory(MessageClassifier.CATEGORY_SPAM, now - PROMO_MAX_AGE_MILLIS)
+        }
 
+        return Result.success()
+    }
+
+    private fun pruneCategory(category: Int, cutoff: Long) {
         Realm.getDefaultInstance().use { realm ->
-            val otpConversations = realm.copyFromRealm(
+            val conversations = realm.copyFromRealm(
                 realm.where(Conversation::class.java)
-                    .equalTo("category", MessageClassifier.CATEGORY_OTP)
+                    .equalTo("category", category)
                     .equalTo("archived", false)
                     .equalTo("blocked", false)
+                    .equalTo("pinned", false)
                     .findAll()
             )
 
-            for (conversation in otpConversations) {
+            for (conversation in conversations) {
                 val messages = messageRepo.getMessagesSync(conversation.id)
-                val staleIds = messages.filter { it.date < cutoff }.map { it.id }
+                val staleIds = messages
+                    .filter { it.date < cutoff && !it.starred }
+                    .map { it.id }
 
                 when {
-                    // nothing to clean for this thread
                     staleIds.isEmpty() -> Unit
-
-                    // every message in the thread is a stale OTP, remove the whole thread
                     staleIds.size == messages.size ->
                         conversationRepo.deleteConversations(conversation.id)
-
-                    // delete only the stale OTP messages
                     else -> messageRepo.deleteMessages(staleIds)
                 }
             }
         }
-
-        return Result.success()
     }
 }

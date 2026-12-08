@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.util
 
@@ -84,6 +84,11 @@ class Preferences @Inject constructor(
         const val MESSAGE_LINK_HANDLING_BLOCK = 0
         const val MESSAGE_LINK_HANDLING_ALLOW = 1
         const val MESSAGE_LINK_HANDLING_ASK = 2
+
+        const val AUTO_BACKUP_OFF = 0
+        const val AUTO_BACKUP_DAILY = 1
+        const val AUTO_BACKUP_WEEKLY = 2
+        const val AUTO_BACKUP_MONTHLY = 3
     }
 
     // Internal
@@ -146,6 +151,18 @@ class Preferences @Inject constructor(
 
     // Automatically delete OTP messages after 24 hours
     val autoDeleteOtps = rxPrefs.getBoolean("autoDeleteOtps", false)
+
+    // Silence notifications for promotional (Offers) and Spam categories
+    val mutePromotions = rxPrefs.getBoolean("mutePromotions", true)
+
+    // Automatically delete Offers and Spam messages older than 30 days
+    val autoDeletePromotions = rxPrefs.getBoolean("autoDeletePromotions", false)
+
+    // Scheduled automatic local backup frequency (AUTO_BACKUP_*)
+    val autoBackupFrequency = rxPrefs.getInteger("autoBackupFrequency", AUTO_BACKUP_OFF)
+
+    // Timestamp (epoch ms) of the most recent completed backup
+    val lastBackupTime = rxPrefs.getLong("lastBackupTime", 0L)
 
     init {
         // Migrate from old night mode preference to new one, now that we support android Q night mode

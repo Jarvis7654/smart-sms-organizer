@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.settings
 
@@ -152,6 +152,12 @@ class SettingsPresenter @Inject constructor(
         disposables += prefs.autoDeleteOtps.asObservable()
             .subscribe { enabled -> newState { copy(autoDeleteOtpsEnabled = enabled) } }
 
+        disposables += prefs.mutePromotions.asObservable()
+            .subscribe { enabled -> newState { copy(mutePromotionsEnabled = enabled) } }
+
+        disposables += prefs.autoDeletePromotions.asObservable()
+            .subscribe { enabled -> newState { copy(autoDeletePromotionsEnabled = enabled) } }
+
         disposables += syncRepo.syncProgress
                 .sample(16, TimeUnit.MILLISECONDS)
                 .distinctUntilChanged()
@@ -230,6 +236,10 @@ class SettingsPresenter @Inject constructor(
                         R.id.otpPopup -> prefs.otpPopup.set(!prefs.otpPopup.get())
 
                         R.id.autoDeleteOtps -> prefs.autoDeleteOtps.set(!prefs.autoDeleteOtps.get())
+
+                        R.id.mutePromotions -> prefs.mutePromotions.set(!prefs.mutePromotions.get())
+
+                        R.id.autoDeletePromotions -> prefs.autoDeletePromotions.set(!prefs.autoDeletePromotions.get())
 
                         R.id.sync -> syncMessages.execute(Unit)
 

@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.settings
 
@@ -190,6 +190,10 @@ class SettingsController : QkController<SettingsControllerBinding, SettingsView,
         binding.otpPopup.checkbox?.isChecked = state.otpPopupEnabled
 
         binding.autoDeleteOtps.checkbox?.isChecked = state.autoDeleteOtpsEnabled
+
+        binding.mutePromotions.checkbox?.isChecked = state.mutePromotionsEnabled
+
+        binding.autoDeletePromotions.checkbox?.isChecked = state.autoDeletePromotionsEnabled
 
         when (state.syncProgress) {
             is SyncRepository.SyncProgress.Idle -> binding.syncingProgress.isVisible = false

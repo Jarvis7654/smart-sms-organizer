@@ -58,7 +58,8 @@ class ConversationRepositoryImpl @Inject constructor(
         realm: Realm,
         unreadAtTop: Boolean,
         archived: Boolean,
-        category: Int = MessageClassifier.CATEGORY_ALL
+        category: Int = MessageClassifier.CATEGORY_ALL,
+        unreadOnly: Boolean = false
     ): RealmQuery<Conversation> {
         val sortOrder = mutableListOf("pinned", "draft", "lastMessage.date")
         val sortDirections = mutableListOf(Sort.DESCENDING, Sort.DESCENDING, Sort.DESCENDING)
@@ -80,15 +81,17 @@ class ConversationRepositoryImpl @Inject constructor(
             .isNotEmpty("draft")
             .endGroup()
             .apply { if (category != MessageClassifier.CATEGORY_ALL) equalTo("category", category) }
+            .apply { if (unreadOnly) equalTo("lastMessage.read", false) }
             .sort(sortOrder.toTypedArray(), sortDirections.toTypedArray())
     }
 
     override fun getConversations(
         unreadAtTop: Boolean,
         archived: Boolean,
-        category: Int
+        category: Int,
+        unreadOnly: Boolean
     ): RealmResults<Conversation> =
-        getConversationsBase(Realm.getDefaultInstance(), unreadAtTop, archived, category)
+        getConversationsBase(Realm.getDefaultInstance(), unreadAtTop, archived, category, unreadOnly)
             .findAllAsync()
 
     override fun setCategory(threadId: Long, category: Int, alsoForFuture: Boolean) {

@@ -15,7 +15,7 @@
   ~ GNU General Public License for more details.
   ~
   ~ You should have received a copy of the GNU General Public License
-  ~ along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  ~ along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
   -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -308,6 +308,26 @@
             app:icon="@drawable/ic_info_black_24dp"
             app:title="@string/settings_about_title"
             tools:summary="@string/settings_version" />
+
+        <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="8dp" android:layout_marginBottom="8dp" android:background="?android:attr/divider" />
+
+        <dev.octoshrimpy.quik.common.widget.QkTextView
+            style="@style/PreferenceCategory"
+            android:text="@string/settings_category_demo" />
+
+        <dev.octoshrimpy.quik.common.widget.PreferenceView
+            android:id="@+id/demoSms"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:title="@string/settings_remove_demo_title"
+            app:summary="@string/settings_remove_demo_summary" />
+
+        <dev.octoshrimpy.quik.common.widget.PreferenceView
+            android:id="@+id/replayTutorial"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:title="@string/settings_replay_tutorial_title"
+            app:summary="@string/settings_replay_tutorial_summary" />
 
     </LinearLayout>
 

@@ -121,6 +121,11 @@
                     style="@style/CategoryChip"
                     android:text="@string/category_spam" />
 
+                <dev.octoshrimpy.quik.common.widget.QkTextView
+                    android:id="@+id/chipUnread"
+                    style="@style/CategoryChip"
+                    android:text="@string/filter_unread" />
+
             </LinearLayout>
         </HorizontalScrollView>
 
@@ -178,7 +183,62 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="?android:attr/divider"
-            app:layout_constraintBottom_toTopOf="@id/snackbar" />
+            app:layout_constraintBottom_toTopOf="@id/bottomNavBar" />
+
+        <LinearLayout
+            android:id="@+id/bottomNavBar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="?android:attr/windowBackground"
+            android:elevation="6dp"
+            android:gravity="center"
+            android:orientation="horizontal"
+            app:layout_constraintBottom_toTopOf="@id/snackbar"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent">
+
+            <TextView
+                android:id="@+id/navMessages"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:text="@string/nav_messages"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/navFinance"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:text="@string/nav_finance"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/navReminders"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:text="@string/nav_reminders"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/navOffers"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="?attr/selectableItemBackground"
+                android:gravity="center"
+                android:text="@string/nav_offers"
+                android:textSize="13sp" />
+
+        </LinearLayout>
 
         <ViewStub
             android:id="@+id/snackbar"

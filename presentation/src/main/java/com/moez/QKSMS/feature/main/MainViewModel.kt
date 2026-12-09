@@ -52,6 +52,7 @@ import dev.octoshrimpy.quik.repository.MessageRepository
 import dev.octoshrimpy.quik.repository.ReminderRepository
 import dev.octoshrimpy.quik.repository.ScheduledMessageRepository
 import dev.octoshrimpy.quik.repository.SyncRepository
+import dev.octoshrimpy.quik.util.FinanceExtractor
 import dev.octoshrimpy.quik.util.MessageClassifier
 import dev.octoshrimpy.quik.util.Preferences
 import io.reactivex.android.schedulers.AndroidSchedulers
@@ -99,6 +100,11 @@ class MainViewModel @Inject constructor(
     companion object {
         /** Sentinel tab id for the Upcoming (reminders) tab — not a classifier category */
         const val TAB_UPCOMING = 100
+        const val TAB_FINANCE = 101
+        const val BOTTOM_MESSAGES = 0
+        const val BOTTOM_FINANCE = 1
+        const val BOTTOM_REMINDERS = 2
+        const val BOTTOM_OFFERS = 3
     }
 
     private var lastArchivedThreadIds = listOf<Long>(0)
@@ -132,25 +138,40 @@ class MainViewModel @Inject constructor(
                 newState { copy(scheduledConversationIds = ids) }
             }
 
-        // Organizer tab counts (unread-style badge per category)
+        // Organizer tab counts: unread conversations per category (SMS Organizer style)
         disposables += conversationRepo.getConversations(prefs.unreadAtTop.get())
             .asObservable()
             .map { results ->
-                mapOf(
-                    MessageClassifier.CATEGORY_PERSONAL to results.count { it.category == MessageClassifier.CATEGORY_PERSONAL },
-                    MessageClassifier.CATEGORY_TRANSACTION to results.count { it.category == MessageClassifier.CATEGORY_TRANSACTION },
-                    MessageClassifier.CATEGORY_OTP to results.count { it.category == MessageClassifier.CATEGORY_OTP },
-                    MessageClassifier.CATEGORY_OFFERS to results.count { it.category == MessageClassifier.CATEGORY_OFFERS },
-                    MessageClassifier.CATEGORY_SPAM to results.count { it.category == MessageClassifier.CATEGORY_SPAM }
+                val unreadCounts = mapOf(
+                    MessageClassifier.CATEGORY_ALL to results.count { it.unread },
+                    MessageClassifier.CATEGORY_PERSONAL to results.count { it.category == MessageClassifier.CATEGORY_PERSONAL && it.unread },
+                    MessageClassifier.CATEGORY_TRANSACTION to results.count { it.category == MessageClassifier.CATEGORY_TRANSACTION && it.unread },
+                    MessageClassifier.CATEGORY_OTP to results.count { it.category == MessageClassifier.CATEGORY_OTP && it.unread },
+                    MessageClassifier.CATEGORY_OFFERS to results.count { it.category == MessageClassifier.CATEGORY_OFFERS && it.unread },
+                    MessageClassifier.CATEGORY_SPAM to results.count { it.category == MessageClassifier.CATEGORY_SPAM && it.unread }
                 )
+                val financeSummary = computeFinanceSummary()
+                unreadCounts to financeSummary
             }
-            .subscribe { counts -> newState { copy(tabCounts = counts) } }
+            .subscribe { (counts, finance) ->
+                newState {
+                    val merged = counts.toMutableMap().apply {
+                        put(TAB_UPCOMING, reminders.size)
+                    }
+                    copy(tabCounts = merged, financeSummary = finance)
+                }
+            }
 
         // Active reminders for the Upcoming tab
         disposables += reminderRepo.getReminders()
             .asObservable()
             .map { results -> Realm.getDefaultInstance().copyFromRealm(results) }
-            .subscribe { reminders -> newState { copy(reminders = reminders) } }
+            .subscribe { reminders ->
+                newState {
+                    val merged = tabCounts.toMutableMap().apply { put(TAB_UPCOMING, reminders.size) }
+                    copy(reminders = reminders, tabCounts = merged)
+                }
+            }
 
         // Migrate the preferences from 2.7.3
         migratePreferences.execute(Unit)
@@ -220,31 +241,32 @@ class MainViewModel @Inject constructor(
             .autoDisposable(view.scope())
             .subscribe()
 
-        // Auto-organization category tabs: filter the conversation list, or show reminders
+        // Auto-organization category tabs: filter the conversation list, or show reminders/finance
         view.categorySelectedIntent
             .withLatestFrom(state) { category, currentState ->
                 when (category) {
                     TAB_UPCOMING -> newState { copy(page = Upcoming()) }
+                    TAB_FINANCE -> newState { copy(page = Finance(), financeSummary = computeFinanceSummary()) }
 
                     else -> when (currentState.page) {
                         is Inbox -> newState {
                             copy(page = currentState.page.copy(
                                 category = category,
-                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, category)
+                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, category, currentState.unreadOnly)
                             ))
                         }
 
                         is Archived -> newState {
                             copy(page = currentState.page.copy(
                                 category = category,
-                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true, category)
+                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true, category, currentState.unreadOnly)
                             ))
                         }
 
-                        is Starred -> newState {
+                        is Starred, is Finance -> newState {
                             copy(page = Inbox(
                                 category = category,
-                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, category)
+                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, category, currentState.unreadOnly)
                             ))
                         }
 
@@ -256,6 +278,60 @@ class MainViewModel @Inject constructor(
             .subscribe()
 
         // Reminders: dismiss from the Upcoming tab
+        // Quick Unread-only filter toggle
+        view.unreadFilterToggleIntent
+            .withLatestFrom(state) { _, currentState ->
+                val nextUnread = !currentState.unreadOnly
+                when (val page = currentState.page) {
+                    is Inbox -> newState {
+                        copy(
+                            unreadOnly = nextUnread,
+                            page = page.copy(
+                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, page.category, nextUnread)
+                            )
+                        )
+                    }
+                    is Archived -> newState {
+                        copy(
+                            unreadOnly = nextUnread,
+                            page = page.copy(
+                                data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true, page.category, nextUnread)
+                            )
+                        )
+                    }
+                    else -> newState { copy(unreadOnly = nextUnread) }
+                }
+            }
+            .autoDisposable(view.scope())
+            .subscribe()
+
+        // SMS Organizer Bottom Navigation Bar (Messages / Finance / Reminders / Offers)
+        view.bottomNavIntent
+            .withLatestFrom(state) { navTab, currentState ->
+                when (navTab) {
+                    BOTTOM_MESSAGES -> newState {
+                        copy(page = Inbox(
+                            category = MessageClassifier.CATEGORY_ALL,
+                            data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, MessageClassifier.CATEGORY_ALL, currentState.unreadOnly)
+                        ))
+                    }
+                    BOTTOM_FINANCE -> newState {
+                        copy(page = Finance(), financeSummary = computeFinanceSummary())
+                    }
+                    BOTTOM_REMINDERS -> newState {
+                        copy(page = Upcoming())
+                    }
+                    BOTTOM_OFFERS -> newState {
+                        copy(page = Inbox(
+                            category = MessageClassifier.CATEGORY_OFFERS,
+                            data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, MessageClassifier.CATEGORY_OFFERS, currentState.unreadOnly)
+                        ))
+                    }
+                }
+            }
+            .autoDisposable(view.scope())
+            .subscribe()
+
         view.reminderDismissIntent
             .autoDisposable(view.scope())
             .subscribe { reminderId -> reminderRepo.setDismissed(reminderId, true) }
@@ -760,4 +836,35 @@ class MainViewModel @Inject constructor(
             .findAllAsync()
     }
 
+
+    private fun computeFinanceSummary(): FinanceExtractor.FinanceSummary {
+        return try {
+            Realm.getDefaultInstance().use { realm ->
+                val recent = realm.where(Message::class.java)
+                    .equalTo("type", Message.TYPE_SMS)
+                    .sort("date", Sort.DESCENDING)
+                    .findAll()
+                    .take(400)
+                    .map { msg ->
+                        FinanceExtractor.RawSms(
+                            sender = msg.address,
+                            body = msg.body,
+                            date = msg.date,
+                            threadId = msg.threadId
+                        )
+                    }
+                FinanceExtractor.summarize(recent)
+            }
+        } catch (e: Exception) {
+            FinanceExtractor.FinanceSummary(
+                accounts = emptyList(),
+                monthSpent = 0.0,
+                monthCredited = 0.0,
+                formattedMonthSpent = "₹0",
+                formattedMonthCredited = "₹0",
+                categoryBreakdown = emptyList(),
+                transactions = emptyList()
+            )
+        }
+    }
 }

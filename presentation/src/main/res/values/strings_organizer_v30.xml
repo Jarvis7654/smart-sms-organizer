@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bottom navigation -->
+    <string name="nav_messages">Messages</string>
+    <string name="nav_finance">Finance</string>
+    <string name="nav_reminders">Reminders</string>
+    <string name="nav_offers">Offers</string>
+
+    <!-- Unread filter chip -->
+    <string name="filter_unread">Unread</string>
+
+    <!-- Finance / Passbook -->
+    <string name="finance_title">Finance</string>
+    <string name="finance_month_summary">This Month</string>
+    <string name="finance_spent">Total Spent</string>
+    <string name="finance_credited">Total Credited</string>
+    <string name="finance_accounts_header">Accounts &amp; Balances</string>
+    <string name="finance_transactions_header">Recent Transactions</string>
+    <string name="finance_empty">No financial SMS found yet. Bank, card, and UPI alerts will automatically appear here.</string>
+    <string name="finance_tx_count">%d transactions</string>
+    <string name="finance_spending_breakdown">Spending Breakdown</string>
+
+    <!-- Onboarding tutorial -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_demo_toggle_title">Load sample tutorial SMS</string>
+    <string name="onboarding_demo_toggle_summary">Adds demo messages (Bank, OTP, Offers, Reminders &amp; Spam) so you can explore every feature. Removable anytime in Settings.</string>
+
+    <string name="onboarding_slide1_title">Smart Auto-Organized Inbox</string>
+    <string name="onboarding_slide1_body">Messages are automatically sorted on-device into Personal, Transactions, OTP, Offers, and Spam — 100% private and offline.</string>
+    <string name="onboarding_slide2_title">One-Tap OTP Copy &amp; Popup</string>
+    <string name="onboarding_slide2_body">Copy verification codes directly from the inbox list or floating popup, and optionally auto-delete expired OTPs after 24 hours.</string>
+    <string name="onboarding_slide3_title">Finance Passbook &amp; Reminders</string>
+    <string name="onboarding_slide3_body">See bank balances, monthly spending vs. income, and upcoming bills, flights, and deliveries — all parsed locally from your SMS.</string>
+    <string name="onboarding_slide4_title">Try Every Feature Right Away</string>
+    <string name="onboarding_slide4_body">Load realistic sample SMS to test categories, OTP copy, Finance Passbook, and Reminders without touching your real messages.</string>
+
+    <!-- Settings: Tutorial & Demo SMS -->
+    <string name="settings_category_demo">Tutorial &amp; Demo Data</string>
+    <string name="settings_remove_demo_title">Remove Demo / Tutorial SMS</string>
+    <string name="settings_remove_demo_summary">Delete all sample tutorial messages and demo reminders</string>
+    <string name="settings_load_demo_title">Load Demo / Tutorial SMS</string>
+    <string name="settings_load_demo_summary">Add sample SMS across all categories to test organizer features</string>
+    <string name="settings_replay_tutorial_title">Replay Feature Tutorial</string>
+    <string name="settings_replay_tutorial_summary">View the guided walkthrough of Smart SMS Organizer</string>
+    <string name="demo_sms_removed_toast">All demo SMS and reminders removed</string>
+    <string name="demo_sms_loaded_toast">Demo tutorial SMS loaded</string>
+    <string name="demo_remove_confirm_title">Remove Demo SMS?</string>
+    <string name="demo_remove_confirm_message">This will remove all sample tutorial messages and demo reminders. Your real SMS will not be affected.</string>
+</resources>

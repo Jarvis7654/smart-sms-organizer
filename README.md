@@ -1,64 +1,97 @@
 # Smart SMS Organizer
 
-**A feature-rich, open-source SMS app for Android with the smart-organization features of a modern messenger — built on [QUIK](https://github.com/quik-sms/quik) (a continuation of [QKSMS](https://github.com/moezbhatti/qksms)).**
+**An open-source, 100% offline Android SMS organizer inspired by Microsoft SMS Organizer** — built on top of [QUIK](https://github.com/octoshrimpy/quik) / QKSMS (GPLv3).
 
-Smart SMS Organizer automatically sorts your inbox, surfaces one-time passwords the moment they arrive, 
+Smart SMS Organizer automatically sorts your inbox into **Personal, Transactions, OTP, Offers, and Spam**, tracks your **bank balances & monthly spending** in an on-device Finance Passbook, extracts **upcoming bills, flights, and deliveries**, lets you copy OTPs in one tap, and backs up your full organizer state locally — **with zero cloud accounts, zero telemetry, and no internet permission required**.
 
-## Highlights
+---
 
-### Smart inbox with organizer tabs
-The inbox opens on SMS Organizer style tabs: **All, Personal, Transactions, OTP, Offers, Upcoming, Spam** — each with a live count. Messages are classified fully on-device (no ML service, no network) using sender-ID patterns and weighted keyword scoring.
+## Feature Showcase
 
-### Upcoming reminders
-Bills due, train/flight/bus journeys, movies, doctor appointments and deliveries are automatically extracted into reminder cards with dates, times and amounts — like SMS Organizer's Upcoming tab. You also get custom reminders and a heads-up notification before things come due.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/smart-inbox-otp.svg" alt="Smart Inbox & Inline OTP Copy" width="240" /><br />
+      <b>Smart Inbox &amp; Inline OTP Copy</b><br />
+      <sub>Unread category tabs, inline Copy OTP pill, balance badges &amp; Unread filter</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/finance-passbook.svg" alt="Finance Passbook Dashboard" width="240" /><br />
+      <b>Finance Passbook</b><br />
+      <sub>Monthly Spent vs. Credited, spending breakdown &amp; bank account balances</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/screenshots/upcoming-reminders.svg" alt="Upcoming Reminders" width="240" /><br />
+      <b>Upcoming Reminders</b><br />
+      <sub>Auto-extracted bills, flights, trains &amp; order deliveries</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="1">
+      <img src="docs/screenshots/otp-popup-backup.svg" alt="OTP Popup & Scheduled Local Backup" width="240" /><br />
+      <b>OTP Popup &amp; Local Auto-Backup</b><br />
+      <sub>Floating 1-tap OTP popup + scheduled offline JSON backups</sub>
+    </td>
+    <td align="center" colspan="2">
+      <img src="docs/screenshots/onboarding-demo.svg" alt="Guided Tutorial & Removable Demo SMS" width="240" /><br />
+      <b>First-Launch Tutorial &amp; Demo SMS</b><br />
+      <sub>Explore every feature with isolated demo SMS — removable in 1 tap from Settings</sub>
+    </td>
+  </tr>
+</table>
 
-### OTP & offer code copy popup
-Verification codes pop up over whatever you're doing in a bottom card and copy to your clipboard in one tap. Coupon/offer codes get the same treatment ("Offer Code Copied"). No overlay permission? The notification gets a one-tap **Copy code** action instead.
+---
 
-### Transactions that talk money
-Amounts are pulled right onto the conversation rows — green for credits, red for debits, straight from the message text.
+## Key Features (v3.0.0)
 
-### Star messages
-Star any SMS from the conversation's action bar and find it later in the **Starred** folder in the drawer.
+| Feature | Description |
+| --- | --- |
+| **Smart Auto-Organized Inbox** | Automatically classifies incoming SMS on-device into **Personal**, **Transactions**, **OTP**, **Offers**, and **Spam** — including Indian TRAI DLT header detection (`-P`, `-T`, `-S`, `-G`). |
+| **Bottom Navigation & Unread Filter** | Quick-switch bottom bar (**Messages / Finance / Reminders / Offers**), unread-only badges on category tabs, and a 1-tap **Unread** filter toggle. |
+| **Finance / Passbook Dashboard** | Aggregates bank, card, and UPI SMS on-device into account balance cards (`HDFC Bank ••4821`, `SBI ••9104`, etc.), monthly **Total Spent vs. Total Credited**, category spending bars, and a clickable transactions ledger. |
+| **One-Tap OTP Copy & Floating Popup** | Inline `Copy <OTP>` pill directly on inbox rows, floating OTP popup on arrival, and optional **24-hour auto-delete** for expired OTPs. |
+| **Upcoming Reminders** | Automatically extracts bill due dates, flights, trains, buses, appointments, and order deliveries into reminder cards — plus manual custom reminders. |
+| **Smart Inbox Hygiene** | Silence notifications for **Offers & Spam** (muted by default) and optionally auto-delete unstarred promotional & spam threads older than **30 days**. |
+| **Move-to Category Rules** | Long-press any conversation → **Move to Category** with an option to remember the rule for all future SMS from that sender. |
+| **Scheduled Local JSON Backup** | Automatic **Daily / Weekly / Monthly** offline backups to your chosen local Storage Access Framework (SAF) folder — preserving **SMS messages, Starred messages, Move-to category rules, and active Reminders**. No cloud or Google Drive required. |
+| **First-Launch Tutorial & Demo SMS** | Guided 4-step walkthrough with optional isolated demo SMS (stored only in app Realm — never modifies your device SMS database). Remove or reload demo SMS anytime from **Settings → Tutorial & Demo Data**. |
 
-### Move-to rules
-Select conversations → **Move to** → pick a category, optionally applying it to *all future messages* from that sender ("Move future SMS").
+---
 
-### Everything inherited from QUIK
-- Scheduled and delayed sending
-- Message backup & restore
-- Speech-to-text and text-to-speech
-- Message blocking, archiving, sorting, pinning
-- Voice messages and any-file-type attachments
-- Quick reply from notifications
-- Swipe actions, emoji reactions
-- Auto-delete OTPs, dual SIM, delivery reports, night mode, and much more
+## Installation
 
-## Download
+1. Download **`SmartSmsOrganizer-v3.0.0-debug.apk`** from the latest [GitHub Release](https://github.com/Jarvis7654/smart-sms-organizer/releases).
+2. Enable **Install unknown apps** for your browser or file manager if prompted by Android.
+3. Open **Smart SMS Organizer** — complete the quick 4-step tutorial (toggle **Load sample tutorial SMS** ON if you want to preview every feature immediately).
+4. Set **Smart SMS Organizer** as your default SMS app when ready to organize your real messages.
+5. Remove the tutorial messages anytime via **Settings → Tutorial & Demo Data → Remove Demo / Tutorial SMS**.
 
-Grab the latest APK from the [releases page](https://github.com/Jarvis7654/smart-sms-organizer/releases).
+---
 
-## Building from source
+## Privacy & Permissions
 
-Requirements: JDK 17, Android SDK (platform 34, build-tools 34.0.0).
+- **100% Offline:** The `INTERNET` permission is commented out in `AndroidManifest.xml`. Your SMS, OTPs, and financial summaries **never leave your device**.
+- **Isolated Demo Data:** Sample tutorial messages use synthetic local Realm IDs and never touch Android's system `Telephony.Sms` database.
+- **Standard SMS Permissions:** `READ_SMS`, `RECEIVE_SMS`, `SEND_SMS`, `READ_CONTACTS` (for sender names), and `POST_NOTIFICATIONS` (for personal & reminder alerts).
+
+---
+
+## Building from Source
+
+Requirements: **JDK 17** and **Android SDK 34** (`platforms;android-34`, `build-tools;34.0.0`).
 
 ```bash
 git clone https://github.com/Jarvis7654/smart-sms-organizer.git
 cd smart-sms-organizer
-echo "sdk.dir=/path/to/android-sdk" > local.properties
-./gradlew :presentation:assembleDebug
+./gradlew :domain:test :presentation:assembleDebug
 ```
 
-The debug APK lands in `presentation/build/outputs/apk/debug/`.
+The debug APK is generated at:
+`presentation/build/outputs/apk/debug/SmartSmsOrganizer-v3.0.0-debug.apk`
 
-For a release build, create `./.gradle/.gradlerc` with `storePassword` / `keyPassword` and place a keystore at `presentation/my-release-key.keystore` (alias `quik_release`), then run `./gradlew :presentation:assembleRelease`.
+---
 
-## Contributing
+## License & Credits
 
-Contributions are welcome — open an issue or a pull request. Please keep new features fully on-device and license-compatible (GPLv3).
-
-## License & credits
-
-This project is licensed under the **GNU General Public License v3.0** — see [LICENSE](LICENSE).
-
-Smart SMS Organizer is a fork of [QUIK](https://github.com/quik-sms/quik) by octoshrimpy and contributors, which is itself a continuation of [QKSMS](https://github.com/moezbhatti/qksms) by Moez Bhatti. All credit for the original messaging core goes to those projects; the smart-organization, OTP popup, reminders and auto-delete features introduced here are new work, licensed under the same GPLv3.
+Licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE).
+Based on [QUIK](https://github.com/octoshrimpy/quik) and [QKSMS](https://github.com/moezbhatti/qksms).

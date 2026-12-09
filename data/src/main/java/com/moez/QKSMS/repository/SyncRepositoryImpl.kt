@@ -44,7 +44,10 @@ import dev.octoshrimpy.quik.model.Message
 import dev.octoshrimpy.quik.model.MmsPart
 import dev.octoshrimpy.quik.model.PhoneNumber
 import dev.octoshrimpy.quik.model.Recipient
+import dev.octoshrimpy.quik.model.Reminder
 import dev.octoshrimpy.quik.model.SyncLog
+import dev.octoshrimpy.quik.util.MessageClassifier
+import dev.octoshrimpy.quik.util.ReminderExtractor
 import dev.octoshrimpy.quik.interactor.DeduplicateMessages
 import dev.octoshrimpy.quik.util.PhoneNumberUtils
 import dev.octoshrimpy.quik.util.tryOrNull
@@ -93,24 +96,43 @@ class SyncRepositoryImpl @Inject constructor(
         Handler(handlerThread.looper).post {
             Realm.getDefaultInstance().executeTransactionAsync(
                 { realm ->
-                // Prepare existing conversation data
+                // Prepare existing conversation data. This must carry over EVERYTHING the
+                // system SMS provider does not store — previously category / categoryOverride
+                // were dropped, so any re-sync silently reset every thread to Personal and
+                // forgot all "move future SMS" rules.
                 val persistedData = realm.copyFromRealm(
                     realm.where(Conversation::class.java)
-                        .beginGroup()
-                        .equalTo("archived", true)
-                        .or()
-                        .equalTo("blocked", true)
-                        .or()
-                        .equalTo("pinned", true)
-                        .or()
-                        .isNotEmpty("name")
-                        .or()
-                        .isNotNull("blockingClient")
-                        .or()
-                        .isNotEmpty("blockReason")
-                        .endGroup()
+                        .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
                         .findAll()
                 ).associateBy { conversation -> conversation.id }.toMutableMap()
+
+                // Starred state lives only in Realm too — snapshot keys (provider id when
+                // available, else address|date|body) so re-synced messages can be re-starred.
+                fun starredKey(type: String, contentId: Long, address: String, date: Long, body: String) =
+                    if (contentId != 0L) "c|$type|$contentId"
+                    else "b|$address|$date|${body.hashCode()}"
+
+                val starredKeys = realm.where(Message::class.java)
+                    .equalTo("starred", true)
+                    .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                    .findAll()
+                    .map { starredKey(it.type, it.contentId, it.address, it.date, it.body) }
+                    .toSet()
+
+                // Demo threads are Realm-only (never in the system provider) — snapshot and
+                // re-insert them after the sync instead of wiping them on every re-sync.
+                val demoMessages = realm.copyFromRealm(
+                    realm.where(Message::class.java)
+                        .lessThanOrEqualTo("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                        .findAll()
+                )
+                val demoConversations = realm.copyFromRealm(
+                    realm.where(Conversation::class.java)
+                        .lessThanOrEqualTo("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                        .findAll()
+                )
+
+                val autoOrganize = rxPrefs.getBoolean("autoOrganize", true).get()
 
                 removeOldMessages(realm)
 
@@ -161,6 +183,9 @@ class SyncRepositoryImpl @Inject constructor(
                                         )
                                     }
                                 }
+                                if (starredKey(type, contentId, address, date, body) in starredKeys) {
+                                    starred = true
+                                }
                             }
                             realm.insertOrUpdate(message)
                         }
@@ -195,11 +220,35 @@ class SyncRepositoryImpl @Inject constructor(
                                     blockingClient = persistedConversation.blockingClient
                                     blockReason = persistedConversation.blockReason
                                     sendAsGroup = persistedConversation.sendAsGroup
+                                    category = persistedConversation.category
+                                    categoryOverride = persistedConversation.categoryOverride
+                                    draft = persistedConversation.draft
+                                    draftDate = persistedConversation.draftDate
                                 }
                                 lastMessage = realm.where(Message::class.java)
                                     .sort("date", Sort.DESCENDING)
                                     .equalTo("threadId", id)
                                     .findFirst()
+
+                                // Backfill/auto-organize from the latest incoming SMS. This is
+                                // what classifies a fresh install's historical inbox (previously
+                                // only Realm migration v15 did this, and new installs skip it).
+                                // An explicit user rule (categoryOverride) always wins.
+                                if (categoryOverride != null) {
+                                    category = categoryOverride!!
+                                } else if (autoOrganize) {
+                                    val lastIncoming = realm.where(Message::class.java)
+                                        .equalTo("threadId", id)
+                                        .equalTo("type", Message.TYPE_SMS)
+                                        .equalTo("boxId", Telephony.Sms.MESSAGE_TYPE_INBOX)
+                                        .sort("date", Sort.DESCENDING)
+                                        .findFirst()
+                                    category = if (lastIncoming != null) {
+                                        MessageClassifier.classify(lastIncoming.address, lastIncoming.body)
+                                    } else {
+                                        MessageClassifier.CATEGORY_PERSONAL
+                                    }
+                                }
                             }
                             realm.insertOrUpdate(conversation)
                         }
@@ -230,6 +279,63 @@ class SyncRepositoryImpl @Inject constructor(
                             }
                             realm.insertOrUpdate(rec)
                         }
+                    }
+                }
+
+                // Re-insert demo threads wiped by removeOldMessages (Realm-only data)
+                if (demoMessages.isNotEmpty()) realm.copyToRealmOrUpdate(demoMessages)
+                if (demoConversations.isNotEmpty()) realm.copyToRealmOrUpdate(demoConversations)
+
+                // Refresh extracted reminders from recent history (also gives fresh installs
+                // their Upcoming tab). Custom reminders (messageId == 0) and demo reminders
+                // (negative ids) are preserved; dismissed/notified extracted ones stay so.
+                val extractedState = realm.copyFromRealm(
+                    realm.where(Reminder::class.java)
+                        .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                        .notEqualTo("messageId", 0L)
+                        .findAll()
+                ).filter { it.dismissed || it.notified }
+                    .map { "${it.title}|${it.dueDate}|${it.threadId}|${it.amount}" }
+                    .toSet()
+                realm.where(Reminder::class.java)
+                    .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                    .notEqualTo("messageId", 0L)
+                    .findAll()
+                    .deleteAllFromRealm()
+
+                if (autoOrganize) {
+                    val now = System.currentTimeMillis()
+                    val scanWindowStart = now - 90L * 24 * 60 * 60 * 1000
+                    val recent = realm.where(Message::class.java)
+                        .equalTo("type", Message.TYPE_SMS)
+                        .equalTo("boxId", Telephony.Sms.MESSAGE_TYPE_INBOX)
+                        .greaterThan("date", scanWindowStart)
+                        .sort("date", Sort.DESCENDING)
+                        .findAll()
+                    var scanned = 0
+                    for (message in recent) {
+                        if (++scanned > 2000) break
+                        // Extract relative to the message's own arrival time, then keep
+                        // only reminders that are still in the future.
+                        val extracted = ReminderExtractor.extract(message.body, message.address, message.date)
+                            ?: continue
+                        if (extracted.dueDate != 0L && extracted.dueDate < now - 24L * 60 * 60 * 1000) continue
+                        // Undated cards are only useful for very recent bills/alerts.
+                        if (extracted.dueDate == 0L && message.date < now - 7L * 24 * 60 * 60 * 1000) continue
+                        val key = "${extracted.title}|${extracted.dueDate}|${message.threadId}|${extracted.amount}"
+                        realm.copyToRealmOrUpdate(
+                            Reminder(
+                                id = message.id,
+                                type = extracted.type,
+                                title = extracted.title,
+                                subtitle = extracted.subtitle,
+                                amount = extracted.amount,
+                                dueDate = extracted.dueDate,
+                                threadId = message.threadId,
+                                messageId = message.id,
+                                dismissed = key in extractedState
+                            )
+                        )
                     }
                 }
 

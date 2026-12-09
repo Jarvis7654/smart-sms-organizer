@@ -55,6 +55,7 @@ import dev.octoshrimpy.quik.model.Message
 import dev.octoshrimpy.quik.model.Message.Companion.TYPE_MMS
 import dev.octoshrimpy.quik.model.Message.Companion.TYPE_SMS
 import dev.octoshrimpy.quik.model.MmsPart
+import dev.octoshrimpy.quik.model.Reminder
 import dev.octoshrimpy.quik.receiver.MessageDeliveredReceiver
 import dev.octoshrimpy.quik.receiver.MessageSentReceiver
 import dev.octoshrimpy.quik.receiver.SendDelayedMessageReceiver
@@ -994,7 +995,17 @@ open class MessageRepositoryImpl @Inject constructor(
                             context.contentResolver.delete(uri, null, null)
                     }
 
-                    realm.executeTransaction { messages.deleteAllFromRealm() }
+                    realm.executeTransaction {
+                        val ids = messages.map { it.id }
+                        messages.deleteAllFromRealm()
+                        // Reminders extracted from deleted messages must not outlive them
+                        if (ids.isNotEmpty()) {
+                            realm.where(Reminder::class.java)
+                                .anyOf("messageId", ids.toLongArray())
+                                .findAll()
+                                .deleteAllFromRealm()
+                        }
+                    }
                 } ?: Unit
         }
 
@@ -1039,12 +1050,27 @@ open class MessageRepositoryImpl @Inject constructor(
                 )
                 .findAll()
 
-            val uris = messages.map { it.getUri() }
+            // Demo/local messages have contentId == 0 (Uri.EMPTY) — deleting those from the
+            // provider throws and previously aborted the whole cleanup mid-flight.
+            val uris = messages.map { it.getUri() }.filter { it != Uri.EMPTY }
+            val messageIds = messages.map { it.id }
 
-            realm.executeTransaction { messages.deleteAllFromRealm() }
+            realm.executeTransaction {
+                messages.deleteAllFromRealm()
+                if (messageIds.isNotEmpty()) {
+                    realm.where(Reminder::class.java)
+                        .anyOf("messageId", messageIds.toLongArray())
+                        .findAll()
+                        .deleteAllFromRealm()
+                }
+            }
 
-            uris.forEach {
-                uri -> context.contentResolver.delete(uri, null, null)
+            uris.forEach { uri ->
+                try {
+                    context.contentResolver.delete(uri, null, null)
+                } catch (e: Exception) {
+                    Timber.w(e)
+                }
             }
         }
 

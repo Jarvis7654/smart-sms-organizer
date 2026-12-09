@@ -41,7 +41,9 @@ class ReminderRepositoryImpl @Inject constructor() : ReminderRepository {
                 realm.where(Reminder::class.java)
                     .equalTo("dismissed", false)
                     .equalTo("notified", false)
-                    .greaterThan("dueDate", System.currentTimeMillis() - 60 * 60 * 1000L)
+                    // Look back 24h, not 1h: a reminder created just after a worker run
+                    // (due in 2h) must still notify after its due time, once.
+                    .greaterThan("dueDate", System.currentTimeMillis() - 24 * 60 * 60 * 1000L)
                     .lessThanOrEqualTo("dueDate", deadline)
                     .findAll()
             )
@@ -89,9 +91,14 @@ class ReminderRepositoryImpl @Inject constructor() : ReminderRepository {
             realm.executeTransaction {
                 val reminders = realm.where(Reminder::class.java).findAll()
                 val stale = reminders.filter { reminder ->
-                    realm.where(Message::class.java)
-                        .equalTo("id", reminder.messageId)
-                        .count() == 0L
+                    // Only message-derived reminders can go stale. Custom reminders have
+                    // messageId == 0 and demo reminders use negative ids — deleting those
+                    // (as the old cleanup did) is presumably why cleanup() had no callers.
+                    reminder.messageId != 0L &&
+                        reminder.id > DemoDataSeeder.DEMO_ID_THRESHOLD &&
+                        realm.where(Message::class.java)
+                            .equalTo("id", reminder.messageId)
+                            .count() == 0L
                 }
                 stale.forEach { it.deleteFromRealm() }
             }

@@ -153,6 +153,8 @@ class MainViewModel @Inject constructor(
                 val financeSummary = computeFinanceSummary()
                 unreadCounts to financeSummary
             }
+            // computeFinanceSummary scans/parses messages — keep it off the main thread
+            .subscribeOn(Schedulers.computation())
             .subscribe { (counts, finance) ->
                 newState {
                     val merged = counts.toMutableMap().apply {
@@ -165,7 +167,7 @@ class MainViewModel @Inject constructor(
         // Active reminders for the Upcoming tab
         disposables += reminderRepo.getReminders()
             .asObservable()
-            .map { results -> Realm.getDefaultInstance().copyFromRealm(results) }
+            .map { results -> Realm.getDefaultInstance().use { it.copyFromRealm(results) } }
             .subscribe { reminders ->
                 newState {
                     val merged = tabCounts.toMutableMap().apply { put(TAB_UPCOMING, reminders.size) }
@@ -235,7 +237,10 @@ class MainViewModel @Inject constructor(
                     }
                 else if (state.page is Archived)
                     newState {
-                        copy(page = Inbox(data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true, category)))
+                        copy(page = Archived(
+                            data = conversationRepo.getConversations(prefs.unreadAtTop.get(), true, category),
+                            category = category
+                        ))
                     }
             }
             .autoDisposable(view.scope())
@@ -263,7 +268,7 @@ class MainViewModel @Inject constructor(
                             ))
                         }
 
-                        is Starred, is Finance -> newState {
+                        is Starred, is Finance, is Upcoming -> newState {
                             copy(page = Inbox(
                                 category = category,
                                 data = conversationRepo.getConversations(prefs.unreadAtTop.get(), false, category, currentState.unreadOnly)
@@ -840,19 +845,28 @@ class MainViewModel @Inject constructor(
     private fun computeFinanceSummary(): FinanceExtractor.FinanceSummary {
         return try {
             Realm.getDefaultInstance().use { realm ->
+                // Scan a wide recent window, but only feed plausibly-financial SMS to the
+                // parser — the old hard "newest 400 everything" cap made the passbook look
+                // empty whenever the newest 400 messages were personal chats.
+                val financeHint = Regex("(?i)(rs\\.?|inr|₹|debited|credited|avl\\.?\\s*bal|upi|imps|neft|salary|refund|cashback)")
                 val recent = realm.where(Message::class.java)
                     .equalTo("type", Message.TYPE_SMS)
                     .sort("date", Sort.DESCENDING)
                     .findAll()
-                    .take(400)
+                    .asSequence()
+                    .take(5000)
+                    .filter { financeHint.containsMatchIn(it.body) }
+                    .take(1000)
                     .map { msg ->
                         FinanceExtractor.RawSms(
                             sender = msg.address,
                             body = msg.body,
                             date = msg.date,
-                            threadId = msg.threadId
+                            threadId = msg.threadId,
+                            subId = msg.subId
                         )
                     }
+                    .toList()
                 FinanceExtractor.summarize(recent)
             }
         } catch (e: Exception) {

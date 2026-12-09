@@ -59,10 +59,13 @@ class BackupRepositoryImpl @Inject constructor(
     data class Backup(
         val messageCount: Int = 0,
         val messages: List<BackupMessage> = listOf(),
-        val version: Int = 2,
+        val version: Int = 3,
         val starredKeys: List<String> = listOf(),
         val categoryOverrides: List<BackupCategoryOverride> = listOf(),
-        val reminders: List<BackupReminder> = listOf()
+        val reminders: List<BackupReminder> = listOf(),
+        // Plain per-conversation categories (v3+). Previously only overrides were exported,
+        // so every non-override thread came back as Personal after a restore.
+        val categories: List<BackupCategoryOverride> = listOf()
     )
 
     data class BackupCategoryOverride(
@@ -76,7 +79,12 @@ class BackupRepositoryImpl @Inject constructor(
         val subtitle: String = "",
         val amount: String = "",
         val dueDate: Long = 0L,
-        val dismissed: Boolean = false
+        val dismissed: Boolean = false,
+        // v3+: enough to re-link the reminder to its restored conversation. The subtitle of
+        // an extracted reminder is the sender address; older backups leave this empty.
+        val address: String = "",
+        val notified: Boolean = false,
+        val createdAt: Long = 0L
     )
 
     /**
@@ -140,6 +148,7 @@ class BackupRepositoryImpl @Inject constructor(
         var messageCount: Int
         var starredKeys: List<String> = emptyList()
         var categoryOverrides: List<BackupCategoryOverride> = emptyList()
+        var categories: List<BackupCategoryOverride> = emptyList()
         var backupReminders: List<BackupReminder> = emptyList()
 
         // Map all real messages + organizer state (starred, category rules, reminders) into JSON
@@ -165,18 +174,32 @@ class BackupRepositoryImpl @Inject constructor(
                     if (addr != null && cat != null) BackupCategoryOverride(addr, cat) else null
                 }
 
+            categories = realm.where(Conversation::class.java)
+                .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
+                .findAll()
+                .mapNotNull { conv ->
+                    val addr = conv.recipients.firstOrNull()?.address?.takeIf { it.isNotBlank() }
+                    if (addr != null) BackupCategoryOverride(addr, conv.category) else null
+                }
+
+            // Export dismissed reminders too, otherwise they resurrect on a clean device.
             backupReminders = realm.where(Reminder::class.java)
                 .greaterThan("id", DemoDataSeeder.DEMO_ID_THRESHOLD)
-                .equalTo("dismissed", false)
                 .findAll()
                 .map { rem ->
+                    val addr = rem.subtitle.takeIf { sub ->
+                        sub.isNotBlank() && sub.none { it.isWhitespace() }
+                    } ?: ""
                     BackupReminder(
                         type = rem.type,
                         title = rem.title,
                         subtitle = rem.subtitle,
                         amount = rem.amount,
                         dueDate = rem.dueDate,
-                        dismissed = rem.dismissed
+                        dismissed = rem.dismissed,
+                        address = addr,
+                        notified = rem.notified,
+                        createdAt = rem.createdAt
                     )
                 }
 
@@ -195,13 +218,15 @@ class BackupRepositoryImpl @Inject constructor(
             Backup(
                 messageCount = messageCount,
                 messages = backupMessages,
-                version = 2,
+                version = 3,
                 starredKeys = starredKeys,
                 categoryOverrides = categoryOverrides,
-                reminders = backupReminders
+                reminders = backupReminders,
+                categories = categories
             )
         ).toByteArray()
 
+        var backupSucceeded = false
         try {
             val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(now())
             val inputStream = getBackupDocumentTree()
@@ -213,12 +238,15 @@ class BackupRepositoryImpl @Inject constructor(
                 stream.write(json)
             }
             prefs.lastBackupTime.set(now())
+            backupSucceeded = true
         } catch (e: Exception) {
             Timber.w(e)
         }
 
-        // Mark the task finished, and set it as Idle a second later
-        backupProgress.onNext(BackupRepository.Progress.Finished())
+        // Only report Finished on an actual successful write; failures go back to Idle.
+        if (backupSucceeded) {
+            backupProgress.onNext(BackupRepository.Progress.Finished())
+        }
         Timer().schedule(1000) { backupProgress.onNext(BackupRepository.Progress.Idle()) }
     }
 
@@ -281,6 +309,10 @@ class BackupRepositoryImpl @Inject constructor(
             restoreProgress.onNext(BackupRepository.Progress.Running(messageCount, index))
 
             try {
+                // Skip messages already in the provider (restoring twice, or onto a
+                // non-empty device, must not duplicate the whole history).
+                if (existsInProvider(message)) return@forEachIndexed
+
                 val values = contentValuesOf(
                         Telephony.Sms.TYPE to message.type,
                         Telephony.Sms.ADDRESS to message.address,
@@ -310,14 +342,16 @@ class BackupRepositoryImpl @Inject constructor(
             Timber.w(Exception("Failed to backup $errorCount/$messageCount messages"))
         }
 
-        // Sync the messages
+        // Sync the messages and WAIT for it to commit before applying organizer state
         restoreProgress.onNext(BackupRepository.Progress.Syncing())
         syncRepo.syncMessages()
+        waitForSyncToFinish()
 
-        // Restore organizer state: starred messages, Move-to category rules, and reminders
-        if (backup != null && (backup.starredKeys.isNotEmpty() || backup.categoryOverrides.isNotEmpty() || backup.reminders.isNotEmpty())) {
+        // Restore organizer state: starred messages, categories/rules, and reminders
+        if (backup != null && (backup.starredKeys.isNotEmpty() || backup.categoryOverrides.isNotEmpty() || backup.categories.isNotEmpty() || backup.reminders.isNotEmpty())) {
             val starredSet = backup.starredKeys.toSet()
             val overrideMap = backup.categoryOverrides.associate { it.address to it.category }
+            val categoryMap = backup.categories.associate { it.address to it.category }
 
             Realm.getDefaultInstance().use { realm ->
                 realm.executeTransaction { r ->
@@ -330,23 +364,37 @@ class BackupRepositoryImpl @Inject constructor(
                         }
                     }
 
-                    if (overrideMap.isNotEmpty()) {
+                    if (overrideMap.isNotEmpty() || categoryMap.isNotEmpty()) {
                         r.where(Conversation::class.java).findAll().forEach { conv ->
                             val addr = conv.recipients.firstOrNull()?.address ?: return@forEach
-                            val cat = overrideMap[addr] ?: return@forEach
-                            conv.categoryOverride = cat
-                            conv.category = cat
+                            overrideMap[addr]?.let { cat ->
+                                conv.categoryOverride = cat
+                                conv.category = cat
+                                return@forEach
+                            }
+                            categoryMap[addr]?.let { cat -> conv.category = cat }
                         }
                     }
 
                     if (backup.reminders.isNotEmpty()) {
                         var nextId = (r.where(Reminder::class.java).max("id")?.toLong() ?: 0L).coerceAtLeast(0L) + 1L
+                        // Map sender address -> restored thread, so reminder taps land in
+                        // the right conversation instead of thread 0.
+                        val threadByAddress = r.where(Conversation::class.java).findAll()
+                            .mapNotNull { conv ->
+                                val addr = conv.recipients.firstOrNull()?.address
+                                if (addr.isNullOrBlank()) null else addr to conv.id
+                            }
+                            .toMap()
                         backup.reminders.forEach { br ->
                             val exists = r.where(Reminder::class.java)
                                 .equalTo("title", br.title)
                                 .equalTo("dueDate", br.dueDate)
+                                .equalTo("subtitle", br.subtitle)
                                 .findFirst() != null
                             if (!exists) {
+                                val threadId = threadByAddress[br.address]
+                                    ?: threadByAddress[br.subtitle] ?: 0L
                                 r.copyToRealmOrUpdate(
                                     Reminder(
                                         id = nextId++,
@@ -355,7 +403,10 @@ class BackupRepositoryImpl @Inject constructor(
                                         subtitle = br.subtitle,
                                         amount = br.amount,
                                         dueDate = br.dueDate,
-                                        dismissed = br.dismissed
+                                        threadId = threadId,
+                                        dismissed = br.dismissed,
+                                        notified = br.notified,
+                                        createdAt = if (br.createdAt > 0L) br.createdAt else System.currentTimeMillis()
                                     )
                                 )
                             }
@@ -368,6 +419,39 @@ class BackupRepositoryImpl @Inject constructor(
         // Mark the task finished, and set it as Idle a second later
         restoreProgress.onNext(BackupRepository.Progress.Finished())
         Timer().schedule(1000) { restoreProgress.onNext(BackupRepository.Progress.Idle()) }
+    }
+
+    /** True when an identical SMS (address+date+body) already exists in the system provider. */
+    private fun existsInProvider(message: BackupMessage): Boolean {
+        return try {
+            context.contentResolver.query(
+                Telephony.Sms.CONTENT_URI,
+                arrayOf(Telephony.Sms._ID),
+                "${Telephony.Sms.ADDRESS}=? AND ${Telephony.Sms.DATE}=? AND ${Telephony.Sms.BODY}=?",
+                arrayOf(message.address, message.date.toString(), message.body),
+                null
+            )?.use { cursor -> cursor.count > 0 } ?: false
+        } catch (e: Exception) {
+            Timber.w(e)
+            false
+        }
+    }
+
+    /**
+     * Blocks until the fire-and-forget [syncMessages] transaction has committed.
+     * Applying organizer state before that commit raced the sync (and lost, via its
+     * wipe-and-rebuild) roughly half the time.
+     */
+    private fun waitForSyncToFinish() {
+        val deadline = System.currentTimeMillis() + 10 * 60 * 1000L
+        var sawRunning = syncRepo.syncProgress.blockingFirst() !is SyncRepository.SyncProgress.Idle
+        while (System.currentTimeMillis() < deadline) {
+            val progress = syncRepo.syncProgress.blockingFirst()
+            if (progress !is SyncRepository.SyncProgress.Idle) sawRunning = true
+            if (sawRunning && progress is SyncRepository.SyncProgress.Idle) return
+            Thread.sleep(400)
+        }
+        Timber.w("Timed out waiting for post-restore sync")
     }
 
     override fun getRestoreProgress(): Observable<BackupRepository.Progress> = restoreProgress

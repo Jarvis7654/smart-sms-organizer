@@ -1,5 +1,20 @@
 # Changelog
 
+## v3.1.0
+### Fixed
+- **Sync no longer wipes organizer state:** categories, "move future SMS" rules, starred messages, drafts, and demo threads now survive a re-sync (they live only in the app database, so sync carries them over).
+- **Fresh installs now organize history:** the full inbox is classified and reminders are extracted during the first sync (previously only upgraded installs got this via a database migration).
+- **Auto-delete is per-message:** OTP/promo auto-delete now classifies each stale message individually instead of deleting whole threads based on the thread's latest message.
+- **Backup/restore round-trips organizer state:** plain categories are exported, reminders keep their conversation links and dismissed state, restore waits for sync to finish before applying state, and re-restoring no longer duplicates messages. Backup failures no longer report success.
+- **OTP extraction:** amounts like "Rs 2499" are no longer mistaken for the OTP code; un-comma'd amounts ("Rs 25000") are no longer truncated; bare balances ("Bal: 14,500") are recognised.
+- **Finance Passbook:** balance-first SMS are parsed, credit-card payments are no longer counted as income, merchant names are clean ("Amazon India", not "Amazon India via"), an empty month honestly shows ₹0 instead of all-time totals, and the same bank on two SIMs stays two accounts. The passbook also scans a wider, finance-filtered window instead of the newest 400 messages.
+- **Reminders:** flights with a PNR are no longer typed as trains; "due in 4 days"-style relative dates work; 24-hour times keep their hour (23:45 no longer becomes 12:45); year-less dates roll into next January; reminder notifications are checked hourly and can no longer be missed.
+- **Classification:** a friend's "I'll pay you back" or "Dr. Sharma's appointment" now stays Personal; unambiguous bank signals from numeric senders still land in Transactions; TRAI `-P` promotional senders are honoured even when the promo mentions payment words.
+- Deleted messages now delete their reminders; the Upcoming tab's category chips work; onboarding back-press no longer loops the tutorial; targetSdk raised to 34 with the Android 14 foreground-service type declared.
+### Added
+- Regression tests: `ReminderExtractorTest` (new) plus expanded classifier/finance coverage (27 tests total, up from 8).
+- CI release workflow (`build-and-release.yml`) now finds `SmartSmsOrganizer-v*` artifacts instead of the old `QUIK-v*` names.
+
 ## v3.0.0 (Public Release)
 ### Added
 - **Finance / Passbook Dashboard (`FinanceExtractor` + `FinanceAdapter`):** On-device aggregation of bank, card, and UPI SMS into account balance cards, monthly **Total Spent vs. Total Credited**, spending category breakdown bars, and a clickable recent transactions ledger.

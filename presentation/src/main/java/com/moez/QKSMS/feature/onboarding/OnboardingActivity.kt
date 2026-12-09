@@ -137,6 +137,13 @@ class OnboardingActivity : QkThemedActivity() {
         }
     }
 
+    // Back press used to exit with hasCompletedOnboarding still false, so the tutorial
+    // reappeared on every cold start. Treat back exactly like Skip.
+    @Deprecated("Kept simple for this single-activity tutorial; API 33+ routing goes through the same path")
+    override fun onBackPressed() {
+        finishOnboarding(seedDemo = false)
+    }
+
     private fun finishOnboarding(seedDemo: Boolean) {
         if (seedDemo) {
             demoDataSeeder.seedDemoData()

@@ -499,11 +499,17 @@ class NotificationManagerImpl @Inject constructor(
         }
 
         for (reminder in reminders) {
+            // Custom reminders use epoch-millis ids; truncating them to Int collided.
+            // Fold high bits into the request/notification id AND give each intent unique
+            // data (PendingIntent identity includes data), so reminders never overwrite
+            // each other's extras.
+            val reminderCode = ((reminder.id xor (reminder.id ushr 32)) and 0x7fffffffL).toInt() + 300000
             val contentIntent = Intent(context, ComposeActivity::class.java)
                 .putExtra("threadId", reminder.threadId)
+                .setData(android.net.Uri.parse("smart-sms-organizer://reminder/${reminder.id}"))
             val pendingIntent = PendingIntent.getActivity(
                 context,
-                (reminder.id + 300000L).toInt(),
+                reminderCode,
                 contentIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -522,7 +528,7 @@ class NotificationManagerImpl @Inject constructor(
                 .setAutoCancel(true)
                 .build()
 
-            notificationManager.notify((reminder.id + 300000L).toInt(), notification)
+            notificationManager.notify(reminderCode, notification)
             reminderRepo.setNotified(reminder.id, true)
         }
     }

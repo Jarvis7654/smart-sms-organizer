@@ -77,26 +77,40 @@ class AutoDeleteOtpWorker(appContext: Context, workerParams: WorkerParameters) :
 
     private fun pruneCategory(category: Int, cutoff: Long) {
         Realm.getDefaultInstance().use { realm ->
+            // NOTE: deliberately NOT filtered by conversation.category. A thread's category
+            // follows its latest message, so trusting it deleted whole mixed threads (e.g. a
+            // bank thread whose newest SMS was an OTP lost its transaction history).
+            // Every stale candidate is now classified on its own first.
             val conversations = realm.copyFromRealm(
                 realm.where(Conversation::class.java)
-                    .equalTo("category", category)
                     .equalTo("archived", false)
                     .equalTo("blocked", false)
                     .equalTo("pinned", false)
+                    .greaterThan("id", 0L)
                     .findAll()
             )
 
             for (conversation in conversations) {
                 val messages = messageRepo.getMessagesSync(conversation.id)
                 val staleIds = messages
-                    .filter { it.date < cutoff && !it.starred }
+                    .filter { msg ->
+                        msg.date < cutoff && !msg.starred && !msg.locked &&
+                            msg.isSms() && !msg.isMe() &&
+                            (conversation.categoryOverride == category ||
+                                MessageClassifier.classify(msg.address, msg.body) == category)
+                    }
                     .map { it.id }
 
                 when {
                     staleIds.isEmpty() -> Unit
-                    staleIds.size == messages.size ->
+                    staleIds.size == messages.size && messages.all { it.id in staleIds } ->
                         conversationRepo.deleteConversations(conversation.id)
-                    else -> messageRepo.deleteMessages(staleIds)
+                    else -> {
+                        messageRepo.deleteMessages(staleIds)
+                        // Relink lastMessage (deleteMessages does not) or the thread can
+                        // vanish from the inbox despite having remaining messages.
+                        conversationRepo.updateConversations(listOf(conversation.id))
+                    }
                 }
             }
         }

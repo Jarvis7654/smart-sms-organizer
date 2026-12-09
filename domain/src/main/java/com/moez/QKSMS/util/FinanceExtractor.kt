@@ -25,7 +25,8 @@ object FinanceExtractor {
         val sender: String,
         val body: String,
         val date: Long,
-        val threadId: Long
+        val threadId: Long,
+        val subId: Int = -1
     )
 
     data class TransactionRecord(
@@ -40,7 +41,8 @@ object FinanceExtractor {
         val formattedBalance: String?,
         val date: Long,
         val threadId: Long,
-        val snippet: String
+        val snippet: String,
+        val subId: Int = -1
     )
 
     data class AccountSummary(
@@ -73,12 +75,13 @@ object FinanceExtractor {
         """(?i)(?:a/?c|acct|account|card|ending(?:\s+with|\s+in)?|no\.?)\s*(?:no\.?\s*)?(?:x{1,6}|\*{1,6}|xx|ending\s+)?(\d{3,4})\b"""
     )
 
+    // INR only: mixing USD/EUR/GBP figures into a ₹ passbook total would corrupt the sums.
     private val AMOUNT_REGEX = Regex(
-        """(?i)(?:rs\.?|inr|₹|usd|\$|eur|€|gbp|£)\s*([\d,]+(?:\.\d{1,2})?)"""
+        """(?i)(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)"""
     )
 
     private val BALANCE_AMOUNT_REGEX = Regex(
-        """(?i)(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|a/c\s*bal(?:ance)?|bal(?:ance)?\s*(?:is|:)?|closing\s+bal(?:ance)?)\s*[:\-]?\s*(?:rs\.?|inr|₹|usd|\$|eur|€|gbp|£)?\s*([\d,]+(?:\.\d{1,2})?)"""
+        """(?i)(?:avl\.?\s*bal(?:ance)?|available\s+bal(?:ance)?|a/c\s*bal(?:ance)?|bal(?:ance)?\s*(?:is|:)?|closing\s+bal(?:ance)?)\s*[:\-]?\s*(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)"""
     )
 
     private val DEBIT_REGEX = Regex(
@@ -89,8 +92,13 @@ object FinanceExtractor {
         """(?i)\b(credited|received|deposited|refund|refunded|cashback|salary|cr\b)\b"""
     )
 
+    // Merchant is whatever follows at/to/via — NOT "from" (that's the source account in
+    // "debited from A/c XX4821 at Amazon..."). Capture is cut at the first stop-word.
     private val MERCHANT_REGEX = Regex(
-        """(?i)(?:\bat\b|\bto\b|\bvia\b|\bfrom\b|\binfo[:\s]+(?:upi/)?)\s+([A-Za-z0-9&.\- ]{2,28})"""
+        """(?i)\b(?:at|to|via|info[:\s]+(?:upi/)?)\s+([A-Za-z0-9&.\- ]{2,32})"""
+    )
+    private val MERCHANT_STOP = Regex(
+        """(?i)\s+(?:via|upi|on|ref(?:erence)?|by|dated|avl|bal|for|towwards|using|with|info|txn).*$"""
     )
 
     private val BANK_MAP = mapOf(
@@ -120,18 +128,36 @@ object FinanceExtractor {
         // Skip OTPs and promotional messages
         if (MessageClassifier.extractOtp(body) != null) return null
 
-        val isCredit = CREDIT_REGEX.containsMatchIn(body) && !body.contains("credit card", ignoreCase = true)
-        val isDebit = DEBIT_REGEX.containsMatchIn(body)
+        // Mask "credit card" so the word "credit" in it never counts as a credit signal
+        // (applies to the tie-break below too — previously a "Rs 999 debited towards your
+        // credit card payment" was counted as income).
+        val maskedBody = body.replace(Regex("(?i)credit\\s+card")) { m ->
+            // Same length as the match so character positions still line up with [body].
+            "card" + " ".repeat((m.value.length - 4).coerceAtLeast(0))
+        }
+        val isCredit = CREDIT_REGEX.containsMatchIn(maskedBody)
+        val isDebit = DEBIT_REGEX.containsMatchIn(maskedBody)
         if (!isCredit && !isDebit) return null
 
         // Extract balance first so we don't confuse balance with transaction amount
         val balanceMatch = BALANCE_AMOUNT_REGEX.find(body)
         val balanceVal = balanceMatch?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
 
-        // Find the first currency amount that isn't the balance match
-        val amountMatch = AMOUNT_REGEX.findAll(body).firstOrNull { match ->
-            balanceMatch == null || match.range.first < balanceMatch.range.first
-        } ?: return null
+        // Candidate amounts: every currency figure except the balance figure itself,
+        // wherever it appears (balance-first SMS wording must not lose the transaction).
+        val candidates = AMOUNT_REGEX.findAll(body).filter { match ->
+            balanceMatch == null ||
+                match.range.last < balanceMatch.range.first ||
+                match.range.first > balanceMatch.range.last
+        }
+        if (!candidates.iterator().hasNext()) return null
+
+        // Prefer the candidate sitting next to a debit/credit keyword; else the first one.
+        val keywordPositions = (DEBIT_REGEX.findAll(maskedBody) + CREDIT_REGEX.findAll(maskedBody))
+            .map { it.range.first }.toList()
+        val amountMatch = candidates.firstOrNull { match ->
+            keywordPositions.any { pos -> match.range.first in (pos - 30)..(pos + 80) }
+        } ?: candidates.first()
 
         val amountVal = amountMatch.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
         if (amountVal <= 0.0) return null
@@ -139,9 +165,9 @@ object FinanceExtractor {
         val bankName = normalizeBankName(sms.sender)
         val accountMask = extractAccountMask(body) ?: "Primary"
         val creditFlag = if (isDebit && isCredit) {
-            // Decide by whichever keyword appears first
-            val dIdx = DEBIT_REGEX.find(body)?.range?.first ?: Int.MAX_VALUE
-            val cIdx = CREDIT_REGEX.find(body)?.range?.first ?: Int.MAX_VALUE
+            // Decide by whichever keyword appears first (on the credit-card-masked body)
+            val dIdx = DEBIT_REGEX.find(maskedBody)?.range?.first ?: Int.MAX_VALUE
+            val cIdx = CREDIT_REGEX.find(maskedBody)?.range?.first ?: Int.MAX_VALUE
             cIdx < dIdx
         } else {
             isCredit
@@ -162,7 +188,8 @@ object FinanceExtractor {
             formattedBalance = balanceVal?.let { formatInr(it) },
             date = sms.date,
             threadId = sms.threadId,
-            snippet = body.take(96)
+            snippet = body.take(96),
+            subId = sms.subId
         )
     }
 
@@ -182,14 +209,17 @@ object FinanceExtractor {
         val monthStart = cal.timeInMillis
 
         val monthRecords = records.filter { it.date >= monthStart }
-        val activeRecords = if (monthRecords.isNotEmpty()) monthRecords else records
+        // Never substitute all-time totals for this month: an empty month is ₹0, honestly.
+        // (Accounts and the transaction list below still cover full history.)
+        val activeRecords = monthRecords
 
         val monthSpent = activeRecords.filter { !it.isCredit }.sumOf { it.amount }
         val monthCredited = activeRecords.filter { it.isCredit }.sumOf { it.amount }
 
-        // Group accounts by (bankName, accountMask) and take the newest available balance
+        // Group accounts by (bankName, accountMask, SIM) and take the newest available balance.
+        // The same bank used on two SIMs must not merge into one phantom balance.
         val accounts = records
-            .groupBy { it.bankName to it.accountMask }
+            .groupBy { Triple(it.bankName, it.accountMask, it.subId) }
             .map { (key, list) ->
                 val newest = list.first()
                 val latestWithBal = list.firstOrNull { it.balance != null }
@@ -255,7 +285,7 @@ object FinanceExtractor {
 
         val match = MERCHANT_REGEX.find(body)
         val raw = match?.groupValues?.get(1)
-            ?.replace(Regex("""(?i)\b(on|ref|avl|bal|upi|dated|not|you|call)\b.*"""), "")
+            ?.replace(MERCHANT_STOP, "")
             ?.trim(' ', '.', '-', ',', ':')
         return if (!raw.isNullOrBlank() && raw.length >= 2) raw else fallback
     }

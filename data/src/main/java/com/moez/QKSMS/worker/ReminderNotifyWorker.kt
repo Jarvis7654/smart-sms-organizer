@@ -42,8 +42,10 @@ class ReminderNotifyWorker(appContext: Context, workerParams: WorkerParameters) 
         fun schedule() {
             WorkManager.getInstance().enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<ReminderNotifyWorker>(6, TimeUnit.HOURS).build()
+                // UPDATE (not KEEP) so the tighter 1-hour interval replaces the old 6-hour
+                // schedule on upgrade — with KEEP, due-soon reminders could be missed.
+                ExistingPeriodicWorkPolicy.UPDATE,
+                PeriodicWorkRequestBuilder<ReminderNotifyWorker>(1, TimeUnit.HOURS).build()
             )
         }
     }

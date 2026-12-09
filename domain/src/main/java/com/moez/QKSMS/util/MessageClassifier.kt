@@ -47,15 +47,16 @@ object MessageClassifier {
     )
 
     // "OTP is 123456", "code: 1234", "123456 is your verification code", "use 123456 to login"
+    // Digit boundaries prevent capturing a prefix of a longer number (e.g. a 10-digit phone no.).
     private val OTP_CODE_BEFORE = Pattern.compile(
-        "(?i)(?:otp|code|password|passcode|pin|pincode)[^0-9\\n]{0,24}([0-9]{4,8})"
+        "(?i)(?:otp|code|password|passcode|pin|pincode)[^0-9\\n]{0,24}(?<![0-9])([0-9]{4,8})(?![0-9])"
     )
     private val OTP_CODE_AFTER = Pattern.compile(
-        "(?i)([0-9]{4,8})[^0-9\\n]{0,24}(?:is|as)[^0-9\\n]{0,10}(?:your|the)?\\s*" +
+        "(?i)(?<![0-9])([0-9]{4,8})(?![0-9])[^0-9\\n]{0,24}(?:is|as)[^0-9\\n]{0,10}(?:your|the)?\\s*" +
                 "(?:otp|code|password|passcode|pin|verification|verification code|one time password)"
     )
     private val OTP_CODE_USE = Pattern.compile(
-        "(?i)(?:use|enter|enter this|dial)?\\s*([0-9]{4,8})\\s+(?:to|as|for)\\s+(?:verify|confirm|login|log in|validate|complete)"
+        "(?i)(?:use|enter|enter this|dial)?\\s*(?<![0-9])([0-9]{4,8})(?![0-9])\\s+(?:to|as|for)\\s+(?:verify|confirm|login|log in|validate|complete)"
     )
     // Bare 4-8 digit group, only trusted when an OTP keyword is present
     private val BARE_CODE = Pattern.compile("(?<![0-9])([0-9]{4,8})(?![0-9])")
@@ -71,9 +72,11 @@ object MessageClassifier {
     fun extractOtp(body: String): String? {
         if (body.isEmpty()) return null
         if (OTP_KEYWORD.matcher(body).find()) {
-            OTP_CODE_BEFORE.matcher(body).let { m -> if (m.find()) return m.group(1) }
-            OTP_CODE_AFTER.matcher(body).let { m -> if (m.find()) return m.group(1) }
-            OTP_CODE_USE.matcher(body).let { m -> if (m.find()) return m.group(1) }
+            // Iterate all matches and skip currency amounts ("OTP for payment of Rs 2499 is 482916"
+            // must yield 482916, not the amount 2499).
+            OTP_CODE_BEFORE.matcher(body).let { m -> findOtpGroup(m, body)?.let { return it } }
+            OTP_CODE_AFTER.matcher(body).let { m -> findOtpGroup(m, body)?.let { return it } }
+            OTP_CODE_USE.matcher(body).let { m -> findOtpGroup(m, body)?.let { return it } }
             // fall back to the last bare digit group that isn't money / a year / a phone number
             val m = BARE_CODE.matcher(body)
             var candidate: String? = null
@@ -89,15 +92,36 @@ object MessageClassifier {
         return null
     }
 
+    /** First captured code that is not a currency amount; null if every match is money. */
+    private fun findOtpGroup(matcher: java.util.regex.Matcher, body: String): String? {
+        while (matcher.find()) {
+            val group = matcher.group(1) ?: continue
+            val prefix = body.substring(0, matcher.start(1)).takeLast(10)
+            if (MONEY_PREFIX.matcher(prefix).find()) continue
+            if (YEAR.matcher(group).matches()) continue
+            return group
+        }
+        return null
+    }
+
     // --- Category classification ------------------------------------------------------
 
     private val TRANSACTION_WORDS = Pattern.compile(
-        "(?i)(\\bdebit(?:ed|ing)?\\b|\\bcredit(?:ed|ing)?\\b|\\bcr\\b|\\bdr\\b|\\bbal(?:ance)?\\b|" +
+        "(?i)(\\bdebit(?:ed|ing)?\\b|\\bcredit(?:ed|ing)?\\b|\\bbal(?:ance)?\\b|" +
                 "\\ba/?c\\b|\\bacc(?:oun)?t\\b|\\bbank(?:ing)?\\b|\\bupi\\b|\\bimps\\b|\\bneft\\b|\\brtgs\\b|" +
                 "\\btxn\\b|\\btransaction\\b|\\bpaid\\b|\\bpayment\\b|\\bpay\\b|\\binvoice\\b|\\bemi\\b|" +
                 "\\bsalary\\b|\\brefund(?:ed)?\\b|\\breceipt\\b|\\bwallet\\b|\\bcard\\b|\\bStatement\\b|" +
-                "\\bbill\\b|\\bminimum due\\b|\\bdue date\\b|\\boutstanding\\b|\\bCOD\\b|\\border (?:shipped|delivered)\\b|" +
+                "\\bbill\\b|\\bminimum due\\b|\\bdue date\\b|\\boutstanding\\b|\\border (?:shipped|delivered)\\b|" +
                 "\\btrack(?:ing)?\\b|\\bshipment\\b|\\bbooked\\b|\\bticket\\b|\\bpnr\\b|\\bappointment\\b|\\brecharge\\b)"
+    )
+
+    // Unambiguous banking signals: a single hit classifies even from a numeric sender.
+    // (Deliberately excludes bare "dr"/"cr" so "Dr. Sharma" is not a debit, and excludes
+    // broad words like "pay"/"card"/"bill" so a friend's "I'll pay you back" stays Personal.)
+    private val STRONG_TRANSACTION_WORDS = Pattern.compile(
+        "(?i)(\\bdebit(?:ed|ing)?\\b|\\bcredit(?:ed|ing)?\\b|\\bavl\\.?\\s*bal|\\bavailable balance\\b|" +
+                "\\bupi\\b|\\bimps\\b|\\bneft\\b|\\brtgs\\b|\\btxn\\b|\\btransaction\\b|" +
+                "\\ba/?c\\b|\\bsalary\\b|\\bminimum due\\b|\\bdue date\\b|\\boutstanding\\b)"
     )
 
     private val OFFER_WORDS = Pattern.compile(
@@ -154,8 +178,9 @@ object MessageClassifier {
             return CATEGORY_SPAM
         }
 
-        // Indian TRAI DLT suffix fast-paths (-P = Promotional, -T/-S = Transactional/Service)
-        if (DLT_PROMO_SUFFIX.matcher(trimmedAddress).matches() && txnHits == 0) {
+        // Indian TRAI DLT suffix fast-paths (-P = Promotional, -T/-S = Transactional/Service).
+        // The -P suffix is authoritative even if the promo body mentions e.g. "pay".
+        if (DLT_PROMO_SUFFIX.matcher(trimmedAddress).matches()) {
             return CATEGORY_OFFERS
         }
         if (DLT_TXN_SUFFIX.matcher(trimmedAddress).matches() && txnHits >= 1) {
@@ -170,7 +195,9 @@ object MessageClassifier {
             return CATEGORY_OFFERS
         }
 
-        if (txnHits >= 1) return CATEGORY_TRANSACTION
+        // Single broad keyword from a personal/numeric sender ("I'll pay you", "Dr." appointment)
+        // is not enough — only unambiguous banking signals promote it to Transactions.
+        if (countMatches(STRONG_TRANSACTION_WORDS, text) >= 1) return CATEGORY_TRANSACTION
         if (offerHits >= 1 && businessSender) return CATEGORY_OFFERS
 
         // 5. Everything else is personal conversation
@@ -186,10 +213,11 @@ object MessageClassifier {
 
     // --- money extraction -------------------------------------------------------------
 
-    // "Rs 1,250.00", "₹499", "INR 25000", "credited $75"
+    // "Rs 1,250.00", "₹499", "INR 25000", "credited $75" — digit/commas run is unbounded so
+    // un-comma'd amounts like "Rs 25000" are not truncated to "Rs 250".
     private val MONEY_VALUE = Pattern.compile(
-        "(?i)(?:rs\\.?|inr|₹|usd ?|\\$|€)\\s?[0-9]{1,3}(?:[, ][0-9]{2,3})*(?:\\.[0-9]{1,2})?" +
-                "|[0-9]{1,3}(?:,[0-9]{2,3})+(?:\\.[0-9]{2})?\\s?(?:rs\\.?|inr|₹)")
+        "(?i)(?:rs\\.?|inr|₹|usd ?|\\$|€)\\s?[0-9][0-9,]*(?:\\.[0-9]{1,2})?" +
+                "|[0-9][0-9,]*(?:\\.[0-9]{2})?\\s?(?:rs\\.?|inr|₹)")
 
     private val CREDIT_WORD = Pattern.compile("(?i)\\b(credited|credit|received|deposited|added|refunded|cashback|salary)\\b")
     private val DEBIT_WORD = Pattern.compile("(?i)\\b(debited|debit|spent|paid|deducted|withdrawn|charged|purchase|sent)\\b")
@@ -205,13 +233,24 @@ object MessageClassifier {
      * or null when no amount is present.
      */
     fun extractAmount(body: String): String? {
+        // Prefer the first amount that is not the available-balance figure.
+        val balMatcher = BALANCE_VALUE.matcher(body)
+        val balanceStart = if (balMatcher.find()) balMatcher.start(1) else -1
+        val balanceEnd = if (balanceStart >= 0) balMatcher.end(1) else -1
         val m = MONEY_VALUE.matcher(body)
-        return if (m.find()) m.group().trim() else null
+        var fallback: String? = null
+        while (m.find()) {
+            val value = m.group().trim()
+            if (fallback == null) fallback = value
+            val overlapsBalance = balanceStart >= 0 && m.start() < balanceEnd && m.end() > balanceStart
+            if (!overlapsBalance) return value
+        }
+        return fallback
     }
 
     private val BALANCE_VALUE = Pattern.compile(
         "(?i)(?:avl\\.?\\s*bal(?:ance)?|avail(?:able)?\\s*bal(?:ance)?|bal(?:ance)?(?:\\s*is)?)\\s*[:\\-]?\\s*" +
-                "((?:rs\\.?|inr|₹|usd ?|\\$|€)\\s?[0-9]{1,3}(?:[, ][0-9]{2,3})*(?:\\.[0-9]{1,2})?)"
+                "((?:(?:rs\\.?|inr|₹|usd ?|\\$|€)\\s*)?[0-9][0-9,]*(?:\\.[0-9]{1,2})?)"
     )
 
     /**

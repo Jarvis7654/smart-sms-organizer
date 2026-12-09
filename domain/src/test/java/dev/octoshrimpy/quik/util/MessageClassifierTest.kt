@@ -47,4 +47,58 @@ class MessageClassifierTest {
         assertEquals("SAVE40", MessageClassifier.extractOfferCode(body))
         assertNull(MessageClassifier.extractOtp(body))
     }
+
+    @Test
+    fun otpExtractionSkipsTheTransactionAmount() {
+        // Regression: the amount used to be returned as the "OTP".
+        val body = "Your OTP for payment of Rs 2499 is 482916. Valid for 10 mins."
+        assertEquals("482916", MessageClassifier.extractOtp(body))
+        val body2 = "verification code for transaction of Rs 1500 is 123456"
+        assertEquals("123456", MessageClassifier.extractOtp(body2))
+    }
+
+    @Test
+    fun extractsUncommaAmountsInFull() {
+        assertEquals("Rs 25000", MessageClassifier.extractAmount("debited Rs 25000 from your account"))
+        assertEquals("INR 68500.00", MessageClassifier.extractAmount("INR 68500.00 credited"))
+    }
+
+    @Test
+    fun amountExtractionSkipsBalanceFigure() {
+        val body = "Avl Bal Rs 14,500.50. Rs 500 debited at Store."
+        assertEquals("Rs 500", MessageClassifier.extractAmount(body))
+    }
+
+    @Test
+    fun extractsBareBalanceWithoutCurrency() {
+        assertTrue(MessageClassifier.extractBalance("Avl Bal: 14,500.50")!!.contains("14,500"))
+    }
+
+    @Test
+    fun personalKeywordsStayPersonal() {
+        assertEquals(
+            MessageClassifier.CATEGORY_PERSONAL,
+            MessageClassifier.classify("+919830011223", "I'll pay you back tomorrow, thanks!")
+        )
+        assertEquals(
+            MessageClassifier.CATEGORY_PERSONAL,
+            MessageClassifier.classify("+919830011223", "Dr. Sharma's appointment is fixed for tomorrow")
+        )
+    }
+
+    @Test
+    fun strongBankSignalFromNumericSenderIsTransaction() {
+        assertEquals(
+            MessageClassifier.CATEGORY_TRANSACTION,
+            MessageClassifier.classify("+919876543210", "Rs 500 debited from your account. Avl Bal Rs 9,500")
+        )
+    }
+
+    @Test
+    fun dltPromoSuffixWinsEvenWhenBodyMentionsPay() {
+        assertEquals(
+            MessageClassifier.CATEGORY_OFFERS,
+            MessageClassifier.classify("VM-SWIGGY-P", "Pay with code FOO for discounts")
+        )
+    }
 }

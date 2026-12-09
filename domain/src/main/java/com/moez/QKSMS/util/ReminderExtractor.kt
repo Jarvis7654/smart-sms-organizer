@@ -77,13 +77,18 @@ object ReminderExtractor {
         "(?i)\\b(\\d{1,2})[/\\-.](\\d{1,2})(?:[/\\-.](\\d{2,4}))?\\b")
     private val DATE_WORDS = Pattern.compile(
         "(?i)\\b(today|tonight|tomorrow|day after tomorrow)\\b")
+    // "due in 4 days", "departure in 2 days", "arriving within 3 days", "in 5 hours"
+    private val DATE_RELATIVE = Pattern.compile(
+        "(?i)\\b(?:in|within)\\s+(\\d{1,3})\\s+(days?|weeks?|hours?)\\b")
     private val TIME = Pattern.compile(
         "(?i)\\b(\\d{1,2})[:.](\\d{2})\\s?(am|pm)?\\b|(?:\\bat |on )?(\\d{1,2})\\s?(am|pm)\\b")
 
     // --- due date context -------------------------------------------------------------
 
+    // Explicit due/departure contexts only — bare "on "/"at " matched almost every sentence
+    // and pinned reminders to whatever date followed the first preposition in the text.
     private val DUE_CONTEXT = Pattern.compile(
-        "(?i)(?:due (?:on|by|date)|payment (?:due|by)|last date|pay by|before|valid (?:till|until)|on |at |departure|departs|boarding|show ?time|arriving|check ?in)")
+        "(?i)(?:\\bdue (?:on|by|date)\\b|\\bpayment (?:due|by)\\b|\\blast date\\b|\\bpay by\\b|\\bbefore\\b|\\bvalid (?:till|until)\\b|\\bdeparture\\b|\\bdeparts\\b|\\bboarding\\b|\\bshow ?time\\b|\\barriving\\b|\\bcheck ?in\\b|\\bdate[:\\s])")
 
     /** Represents the message text [body] into a reminder, or null when nothing sensible is found. */
     fun extract(body: String, address: String, now: Long): Extracted? {
@@ -114,8 +119,9 @@ object ReminderExtractor {
     }
 
     private fun detectType(lower: String): String? = when {
-        TRAVEL_TRAIN.matcher(lower).find() -> Reminder.TYPE_TRAIN
+        // Flight first: flight SMS also carry a "PNR", which previously typed them as trains.
         TRAVEL_FLIGHT.matcher(lower).find() -> Reminder.TYPE_FLIGHT
+        TRAVEL_TRAIN.matcher(lower).find() -> Reminder.TYPE_TRAIN
         TRAVEL_BUS.matcher(lower).find() -> Reminder.TYPE_BUS
         MOVIE.matcher(lower).find() -> Reminder.TYPE_MOVIE
         APPOINTMENT.matcher(lower).find() -> Reminder.TYPE_APPOINTMENT
@@ -156,6 +162,24 @@ object ReminderExtractor {
             if (best != null) break
         }
 
+        // Strategy 1b: relative dates ("due in 4 days", "departure in 2 days at 07:40")
+        if (best == null) {
+            DATE_RELATIVE.matcher(body).let { m ->
+                if (m.find()) {
+                    val amount = m.group(1)?.toIntOrNull()
+                    if (amount != null) {
+                        val cal = Calendar.getInstance().apply { timeInMillis = now }
+                        when (m.group(2)?.lowercase(Locale.getDefault())) {
+                            "day", "days" -> cal.add(Calendar.DAY_OF_YEAR, amount)
+                            "week", "weeks" -> cal.add(Calendar.WEEK_OF_YEAR, amount)
+                            "hour", "hours" -> cal.add(Calendar.HOUR_OF_DAY, amount)
+                        }
+                        best = attachTimeNear(body, m.end(), cal)
+                    }
+                }
+            }
+        }
+
         // Strategy 2: word dates ("today"/"tomorrow"/"tonight") anywhere
         if (best == null) {
             val wordMatcher = DATE_WORDS.matcher(body)
@@ -169,23 +193,55 @@ object ReminderExtractor {
         return best
     }
 
-    private fun parseDateIn(text: String, now: Long): Long? {
+    /** Days in the given (target) year/month — clamping against *this* month was a bug. */
+    private fun maxDayOf(year: Int, month: Int): Int {
+        val probe = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month)
+            set(Calendar.DAY_OF_MONTH, 1)
+        }
+        return probe.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+
+    private fun buildDate(
+        text: String,
+        dateMatchEnd: Int,
+        now: Long,
+        year: Int,
+        hasExplicitYear: Boolean,
+        month: Int,
+        day: Int,
+    ): Long {
         val cal = Calendar.getInstance()
         cal.timeInMillis = now
         cal.set(Calendar.HOUR_OF_DAY, 9)
         cal.set(Calendar.MINUTE, 0)
         cal.set(Calendar.SECOND, 0)
         cal.set(Calendar.MILLISECOND, 0)
-        val year = cal.get(Calendar.YEAR)
+        val clampedDay = day.coerceIn(1, maxDayOf(year, month))
+        cal.set(year, month, clampedDay)
+        // Year-less dates ("due 05 Jan" seen on 28 Dec) refer to the *next* occurrence.
+        if (!hasExplicitYear && cal.timeInMillis < now - 24 * 60 * 60 * 1000L) {
+            cal.set(Calendar.YEAR, year + 1)
+            cal.set(Calendar.DAY_OF_MONTH, clampedDay.coerceIn(1, maxDayOf(year + 1, month)))
+        }
+        return attachTimeNear(text, dateMatchEnd, cal)
+    }
+
+    private fun parseDateIn(text: String, now: Long): Long? {
+        val year = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR)
 
         DATE_DMY_TEXT.matcher(text).let { m ->
             if (m.find()) {
                 val day = m.group(1).toIntOrNull() ?: return@let
                 val month = MONTHS[m.group(2).lowercase(Locale.getDefault())] ?: return@let
-                val parsedYear = m.group(3)?.toIntOrNull() ?: year
-                cal.set(if (parsedYear < 100) parsedYear + 2000 else parsedYear, month,
-                    day.coerceIn(1, cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
-                return attachTime(text, cal)
+                val yearGroup = m.group(3)
+                val parsedYear = yearGroup?.toIntOrNull() ?: year
+                return buildDate(
+                    text, m.end(), now,
+                    if (parsedYear < 100) parsedYear + 2000 else parsedYear,
+                    yearGroup != null, month, day
+                )
             }
         }
 
@@ -193,10 +249,13 @@ object ReminderExtractor {
             if (m.find()) {
                 val month = MONTHS[m.group(1).lowercase(Locale.getDefault())] ?: return@let
                 val day = m.group(2).toIntOrNull() ?: return@let
-                val parsedYear = m.group(3)?.toIntOrNull() ?: year
-                cal.set(if (parsedYear < 100) parsedYear + 2000 else parsedYear, month,
-                    day.coerceIn(1, cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
-                return attachTime(text, cal)
+                val yearGroup = m.group(3)
+                val parsedYear = yearGroup?.toIntOrNull() ?: year
+                return buildDate(
+                    text, m.end(), now,
+                    if (parsedYear < 100) parsedYear + 2000 else parsedYear,
+                    yearGroup != null, month, day
+                )
             }
         }
 
@@ -204,7 +263,8 @@ object ReminderExtractor {
             if (m.find()) {
                 val first = m.group(1).toIntOrNull() ?: return@let
                 val second = m.group(2).toIntOrNull() ?: return@let
-                var parsedYear = m.group(3)?.toIntOrNull() ?: year
+                val yearGroup = m.group(3)
+                var parsedYear = yearGroup?.toIntOrNull() ?: year
                 if (parsedYear < 100) parsedYear += 2000
 
                 // dd/mm assumed; fall back to mm/dd when first part isn't a valid day
@@ -212,8 +272,7 @@ object ReminderExtractor {
                 else if (second in 1..31 && first in 1..12) second to first - 1
                 else return@let
 
-                cal.set(parsedYear, month, day.coerceIn(1, cal.getActualMaximum(Calendar.DAY_OF_MONTH)))
-                return attachTime(text, cal)
+                return buildDate(text, m.end(), now, parsedYear, yearGroup != null, month, day)
             }
         }
 
@@ -246,9 +305,16 @@ object ReminderExtractor {
 
                 when {
                     hour12 != null -> {
-                        var hour = hour12.coerceIn(1, 12)
-                        if (meridiem.equals("pm", true) && hour != 12) hour += 12
-                        if (meridiem.equals("am", true) && hour == 12) hour = 0
+                        // No meridiem => 24-hour clock: use the hour as-is (23:45 stays 23:45,
+                        // it must not be clamped to 12:45). Coerce to 12h only with am/pm.
+                        var hour = if (meridiem.isNullOrEmpty()) {
+                            hour12.coerceIn(0, 23)
+                        } else {
+                            var h = hour12.coerceIn(1, 12)
+                            if (meridiem.equals("pm", true) && h != 12) h += 12
+                            if (meridiem.equals("am", true) && h == 12) h = 0
+                            h
+                        }
                         cal.set(Calendar.HOUR_OF_DAY, hour)
                         cal.set(Calendar.MINUTE, minute ?: 0)
                     }
@@ -263,6 +329,18 @@ object ReminderExtractor {
             }
         }
         return cal.timeInMillis
+    }
+
+    /**
+     * Attaches a time found shortly *after* [fromIndex] (the matched date's end) to [cal].
+     * Searching the whole body could steal an unrelated booking/transaction time.
+     */
+    private fun attachTimeNear(text: String, fromIndex: Int, cal: Calendar): Long {
+        val window = text.substring(
+            fromIndex.coerceIn(0, text.length),
+            minOf(text.length, fromIndex + 40)
+        )
+        return attachTime(window, cal) ?: cal.timeInMillis
     }
 
     /** "today/tomorrow" + a time elsewhere in the sentence */

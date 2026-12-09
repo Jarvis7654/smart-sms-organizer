@@ -60,7 +60,7 @@ Smart SMS Organizer automatically sorts your inbox into **Personal, Transactions
 
 ## Installation
 
-1. Download **`SmartSmsOrganizer-v3.1.0-debug.apk`** from the latest [GitHub Release](https://github.com/Jarvis7654/smart-sms-organizer/releases).
+1. Download **`SmartSmsOrganizer-v3.1.0-release.apk`** from the latest [GitHub Release](https://github.com/Jarvis7654/smart-sms-organizer/releases).
 2. Enable **Install unknown apps** for your browser or file manager if prompted by Android.
 3. Open **Smart SMS Organizer** â€” complete the quick 4-step tutorial (toggle **Load sample tutorial SMS** ON if you want to preview every feature immediately).
 4. Set **Smart SMS Organizer** as your default SMS app when ready to organize your real messages.
@@ -87,7 +87,7 @@ cd smart-sms-organizer
 ```
 
 The debug APK is generated at:
-`presentation/build/outputs/apk/debug/SmartSmsOrganizer-v3.1.0-debug.apk`
+`presentation/build/outputs/apk/debug/SmartSmsOrganizer-v3.1.0-release.apk`
 
 ---
 

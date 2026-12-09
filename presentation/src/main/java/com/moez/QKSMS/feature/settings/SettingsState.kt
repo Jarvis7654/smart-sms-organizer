@@ -54,5 +54,8 @@ data class SettingsState(
     val autoOrganizeEnabled: Boolean = true,
     val otpPopupEnabled: Boolean = true,
     val autoDeleteOtpsEnabled: Boolean = false,
+    val mutePromotionsEnabled: Boolean = true,
+    val autoDeletePromotionsEnabled: Boolean = false,
+    val hasDemoSms: Boolean = false,
     val syncProgress: SyncRepository.SyncProgress = SyncRepository.SyncProgress.Idle
 )

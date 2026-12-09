@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 800" width="390" height="800" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <!-- Phone frame -->
+  <rect x="10" y="10" width="370" height="780" rx="34" fill="#0F172A" filter="url(#shadow)"/>
+  <rect x="20" y="20" width="350" height="760" rx="26" fill="#FFFFFF"/>
+  <!-- Status bar -->
+  <text x="40" y="44" font-size="12" font-weight="600" fill="#1E293B">9:41</text>
+  <rect x="155" y="30" width="80" height="16" rx="8" fill="#0F172A"/>
+  <text x="315" y="44" font-size="11" font-weight="600" fill="#1E293B">5G  92%</text>
+  
+  <text x="340" y="80" text-anchor="end" font-size="13" font-weight="600" fill="#64748B">Step 4 of 4</text>
+
+  <!-- Hero badge -->
+  <circle cx="195" cy="186" r="46" fill="#5C6BC0"/>
+  <text x="195" y="200" text-anchor="middle" font-size="36" fill="#FFFFFF">✦</text>
+
+  <text x="195" y="268" text-anchor="middle" font-size="21" font-weight="800" fill="#0F172A">Try Every Feature Right Away</text>
+  <text x="195" y="298" text-anchor="middle" font-size="13" fill="#475569">Load realistic sample SMS to test categories,</text>
+  <text x="195" y="317" text-anchor="middle" font-size="13" fill="#475569">OTP copy, Finance Passbook, and Reminders</text>
+  <text x="195" y="336" text-anchor="middle" font-size="13" fill="#475569">without touching your real device SMS.</text>
+
+  <!-- Preview info card -->
+  <rect x="36" y="366" width="318" height="106" rx="12" fill="#F1F5F9"/>
+  <text x="52" y="392" font-size="12" font-weight="700" fill="#0F172A">Includes 8 Isolated Demo Threads:</text>
+  <text x="52" y="414" font-size="12" fill="#334155">• Personal chat + HDFC OTP (482916)</text>
+  <text x="52" y="434" font-size="12" fill="#334155">• HDFC &amp; SBI bank alerts (Passbook)</text>
+  <text x="52" y="454" font-size="12" fill="#334155">• Zomato offer, Flight, Bill &amp; Spam</text>
+
+  <!-- Demo Switch Card -->
+  <rect x="36" y="492" width="318" height="92" rx="12" fill="#EFF6FF" stroke="#4A90E2" stroke-width="1.2"/>
+  <text x="52" y="520" font-size="13" font-weight="700" fill="#0F172A">Load sample tutorial SMS</text>
+  <text x="52" y="540" font-size="11" fill="#475569">Removable in 1 tap anytime from</text>
+  <text x="52" y="556" font-size="11" font-weight="600" fill="#4A90E2">Settings → Remove Demo / Tutorial SMS</text>
+  <!-- Toggle ON -->
+  <rect x="296" y="522" width="42" height="24" rx="12" fill="#4A90E2"/>
+  <circle cx="326" cy="534" r="9" fill="#FFFFFF"/>
+
+  <!-- Dots -->
+  <circle cx="171" cy="624" r="4" fill="#CBD5E1"/>
+  <circle cx="187" cy="624" r="4" fill="#CBD5E1"/>
+  <circle cx="203" cy="624" r="4" fill="#CBD5E1"/>
+  <circle cx="219" cy="624" r="5.5" fill="#4A90E2"/>
+
+  <!-- Get Started CTA -->
+  <rect x="36" y="654" width="318" height="48" rx="24" fill="#4A90E2"/>
+  <text x="195" y="683" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Get Started</text>
+
+  <!-- Home indicator -->
+  <rect x="145" y="766" width="100" height="4" rx="2" fill="#CBD5E1"/>
+</svg>

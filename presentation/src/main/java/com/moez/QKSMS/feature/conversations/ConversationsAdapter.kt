@@ -14,14 +14,18 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.conversations
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.core.content.getSystemService
 import androidx.core.text.buildSpannedString
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
@@ -133,13 +137,17 @@ class ConversationsAdapter @Inject constructor(
         binding.pinned.isVisible = conversation.pinned
         binding.unread.setTint(theme)
 
-        // SMS Organizer style: show the transaction amount on the row, green for credit
-        // and red for debit
+        // SMS Organizer style: show transaction amount (+ available balance when present)
         val lastBody = lastMessage?.getText() ?: ""
         val amount = MessageClassifier.extractAmount(lastBody)
+        val balance = MessageClassifier.extractBalance(lastBody)
         if (conversation.category == MessageClassifier.CATEGORY_TRANSACTION && amount != null) {
             binding.amount.isVisible = true
-            binding.amount.text = amount
+            binding.amount.text = if (balance != null && balance != amount) {
+                context.getString(R.string.transaction_amount_with_balance, amount, balance)
+            } else {
+                amount
+            }
             binding.amount.setTextColor(
                 context.getColor(
                     if (MessageClassifier.isCredit(lastBody)) R.color.amountCredit
@@ -148,6 +156,22 @@ class ConversationsAdapter @Inject constructor(
             )
         } else {
             binding.amount.isVisible = false
+        }
+
+        // SMS Organizer style: one-tap inline Copy OTP chip right on the inbox row
+        val otpCode = MessageClassifier.extractOtp(lastBody)
+        if (otpCode != null) {
+            binding.otpCopyChip.isVisible = true
+            binding.otpCopyChip.text = context.getString(R.string.otp_inline_copy, otpCode)
+            binding.otpCopyChip.setOnClickListener {
+                context.getSystemService<ClipboardManager>()?.setPrimaryClip(
+                    ClipData.newPlainText(context.getString(R.string.otp_popup_clipboard_label), otpCode)
+                )
+                Toast.makeText(context, R.string.otp_popup_copied_toast, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            binding.otpCopyChip.isVisible = false
+            binding.otpCopyChip.setOnClickListener(null)
         }
     }
 

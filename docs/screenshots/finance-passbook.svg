@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 800" width="390" height="800" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
+    </filter>
+  </defs>
+  <!-- Phone frame -->
+  <rect x="10" y="10" width="370" height="780" rx="34" fill="#0F172A" filter="url(#shadow)"/>
+  <rect x="20" y="20" width="350" height="760" rx="26" fill="#FFFFFF"/>
+  <!-- Status bar -->
+  <text x="40" y="44" font-size="12" font-weight="600" fill="#1E293B">9:41</text>
+  <rect x="155" y="30" width="80" height="16" rx="8" fill="#0F172A"/>
+  <text x="315" y="44" font-size="11" font-weight="600" fill="#1E293B">5G  92%</text>
+  
+  <text x="38" y="84" font-size="20" font-weight="700" fill="#0F172A">Finance</text>
+  <text x="352" y="84" text-anchor="end" font-size="12" font-weight="600" fill="#00897B">100% On-Device</text>
+  <line x1="20" y1="98" x2="370" y2="98" stroke="#E2E8F0" stroke-width="1"/>
+
+  <!-- Monthly Summary Card -->
+  <rect x="34" y="112" width="322" height="196" rx="14" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="50" y="136" font-size="12" font-weight="700" fill="#64748B">THIS MONTH</text>
+  <text x="50" y="158" font-size="11" fill="#64748B">Total Spent</text>
+  <text x="50" y="182" font-size="22" font-weight="800" fill="#E70007">₹4,234</text>
+  <text x="206" y="158" font-size="11" fill="#64748B">Total Credited</text>
+  <text x="206" y="182" font-size="22" font-weight="800" fill="#008900">₹68,500</text>
+
+  <text x="50" y="210" font-size="11" font-weight="700" fill="#64748B">SPENDING BREAKDOWN</text>
+  <!-- Bar 1 -->
+  <text x="50" y="230" font-size="11" fill="#1E293B">Shopping (59%)</text>
+  <text x="340" y="230" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">₹2,499</text>
+  <rect x="50" y="236" width="290" height="6" rx="3" fill="#E2E8F0"/>
+  <rect x="50" y="236" width="171" height="6" rx="3" fill="#4A90E2"/>
+  <!-- Bar 2 -->
+  <text x="50" y="258" font-size="11" fill="#1E293B">Travel (30%)</text>
+  <text x="340" y="258" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">₹1,250</text>
+  <rect x="50" y="264" width="290" height="6" rx="3" fill="#E2E8F0"/>
+  <rect x="50" y="264" width="87" height="6" rx="3" fill="#00897B"/>
+  <!-- Bar 3 -->
+  <text x="50" y="286" font-size="11" fill="#1E293B">Food &amp; Dining (11%)</text>
+  <text x="340" y="286" text-anchor="end" font-size="11" font-weight="700" fill="#1E293B">₹485</text>
+  <rect x="50" y="292" width="290" height="6" rx="3" fill="#E2E8F0"/>
+  <rect x="50" y="292" width="34" height="6" rx="3" fill="#FF8F00"/>
+
+  <!-- Accounts & Balances -->
+  <text x="36" y="334" font-size="14" font-weight="700" fill="#0F172A">Accounts &amp; Balances</text>
+  <rect x="34" y="346" width="322" height="58" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="50" y="370" font-size="14" font-weight="700" fill="#0F172A">HDFC Bank  ••4821</text>
+  <text x="50" y="390" font-size="11" fill="#64748B">3 transactions · 2h ago</text>
+  <text x="340" y="381" text-anchor="end" font-size="16" font-weight="800" fill="#00897B">₹84,320.50</text>
+
+  <rect x="34" y="414" width="322" height="58" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="50" y="438" font-size="14" font-weight="700" fill="#0F172A">SBI  ••9104</text>
+  <text x="50" y="458" font-size="11" fill="#64748B">1 transaction · 6h ago</text>
+  <text x="340" y="449" text-anchor="end" font-size="16" font-weight="800" fill="#00897B">₹21,640</text>
+
+  <!-- Recent Transactions -->
+  <text x="36" y="502" font-size="14" font-weight="700" fill="#0F172A">Recent Transactions</text>
+  <text x="36" y="530" font-size="14" font-weight="700" fill="#0F172A">Swiggy</text>
+  <text x="36" y="547" font-size="11" fill="#64748B">Food &amp; Dining · HDFC Bank ••4821</text>
+  <text x="352" y="530" text-anchor="end" font-size="14" font-weight="700" fill="#E70007">-₹485</text>
+  <text x="352" y="547" text-anchor="end" font-size="10" fill="#94A3B8">Bal ₹84,320.50</text>
+  <line x1="36" y1="560" x2="354" y2="560" stroke="#F1F5F9" stroke-width="1"/>
+
+  <text x="36" y="584" font-size="14" font-weight="700" fill="#0F172A">IndiGo Airlines</text>
+  <text x="36" y="601" font-size="11" fill="#64748B">Travel · SBI ••9104</text>
+  <text x="352" y="584" text-anchor="end" font-size="14" font-weight="700" fill="#E70007">-₹1,250</text>
+  <text x="352" y="601" text-anchor="end" font-size="10" fill="#94A3B8">Bal ₹21,640</text>
+  <line x1="36" y1="614" x2="354" y2="614" stroke="#F1F5F9" stroke-width="1"/>
+
+  <text x="36" y="638" font-size="14" font-weight="700" fill="#0F172A">Salary Credit</text>
+  <text x="36" y="655" font-size="11" fill="#64748B">Income &amp; Credits · HDFC Bank ••4821</text>
+  <text x="352" y="638" text-anchor="end" font-size="14" font-weight="700" fill="#008900">+₹68,500</text>
+  <text x="352" y="655" text-anchor="end" font-size="10" fill="#94A3B8">Bal ₹87,304.50</text>
+
+  <line x1="20" y1="704" x2="370" y2="704" stroke="#E2E8F0" stroke-width="1"/>
+  <rect x="20" y="705" width="350" height="52" fill="#FFFFFF"/>
+  <text x="63" y="733" text-anchor="middle" font-size="12" font-weight="500" fill="#64748B">Messages</text>
+  <rect x="117" y="714" width="68" height="28" rx="14" fill="#EFF6FF"/>
+  <text x="151" y="733" text-anchor="middle" font-size="12" font-weight="700" fill="#4A90E2">Finance</text>
+  <text x="239" y="733" text-anchor="middle" font-size="12" font-weight="500" fill="#64748B">Reminders</text>
+  <text x="327" y="733" text-anchor="middle" font-size="12" font-weight="500" fill="#64748B">Offers</text>
+
+  <!-- Home indicator -->
+  <rect x="145" y="766" width="100" height="4" rx="2" fill="#CBD5E1"/>
+</svg>

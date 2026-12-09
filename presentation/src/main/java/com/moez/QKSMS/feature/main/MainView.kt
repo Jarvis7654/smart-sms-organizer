@@ -46,6 +46,8 @@ interface MainView : QkView<MainState> {
     val reminderDismissIntent: Observable<Long>
     val reminderCreatedIntent: Observable<Triple<String, String, Long>>
     val moveToCategoryIntent: Observable<Triple<List<Long>, Int, Boolean>>
+    val unreadFilterToggleIntent: Observable<Unit>
+    val bottomNavIntent: Observable<Int>
 
     fun requestDefaultSms()
     fun requestPermissions()

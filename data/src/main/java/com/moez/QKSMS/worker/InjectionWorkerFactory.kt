@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QUIK.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.worker
 
@@ -29,6 +29,7 @@ import dev.octoshrimpy.quik.manager.ActiveConversationManager
 import dev.octoshrimpy.quik.manager.NotificationManager
 import dev.octoshrimpy.quik.manager.OtpPopupManager
 import dev.octoshrimpy.quik.manager.ShortcutManager
+import dev.octoshrimpy.quik.repository.BackupRepository
 import dev.octoshrimpy.quik.repository.ContactRepository
 import dev.octoshrimpy.quik.repository.ConversationRepository
 import dev.octoshrimpy.quik.repository.MessageContentFilterRepository
@@ -54,6 +55,7 @@ class InjectionWorkerFactory @Inject constructor(
     private val contactRepo: ContactRepository,
     private val otpPopupManager: OtpPopupManager,
     private val reminderRepo: ReminderRepository,
+    private val backupRepo: BackupRepository,
 
 ) : WorkerFactory() {
     override fun createWorker(
@@ -81,6 +83,11 @@ class InjectionWorkerFactory @Inject constructor(
                 instance.filterRepo = filterRepo
                 instance.contactsRepo = contactRepo
                 instance.otpPopupManager = otpPopupManager
+                instance.reminderRepo = reminderRepo
+            }
+            is AutoBackupWorker -> {
+                instance.prefs = prefs
+                instance.backupRepo = backupRepo
             }
             is AutoDeleteOtpWorker -> {
                 instance.prefs = prefs

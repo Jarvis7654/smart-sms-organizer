@@ -22,6 +22,7 @@ import dev.octoshrimpy.quik.model.Conversation
 import dev.octoshrimpy.quik.model.Reminder
 import dev.octoshrimpy.quik.model.SearchResult
 import dev.octoshrimpy.quik.repository.SyncRepository
+import dev.octoshrimpy.quik.util.FinanceExtractor
 import dev.octoshrimpy.quik.util.MessageClassifier
 import io.realm.RealmResults
 
@@ -39,7 +40,19 @@ data class MainState(
     /** Unread conversation count per organizer tab (classifier category) */
     val tabCounts: Map<Int, Int> = emptyMap(),
     /** Active reminders for the Upcoming tab */
-    val reminders: List<Reminder> = emptyList()
+    val reminders: List<Reminder> = emptyList(),
+    /** Quick unread-only inbox filter */
+    val unreadOnly: Boolean = false,
+    /** On-device Finance / Passbook summary */
+    val financeSummary: FinanceExtractor.FinanceSummary = FinanceExtractor.FinanceSummary(
+        accounts = emptyList(),
+        monthSpent = 0.0,
+        monthCredited = 0.0,
+        formattedMonthSpent = "₹0",
+        formattedMonthCredited = "₹0",
+        categoryBreakdown = emptyList(),
+        transactions = emptyList()
+    )
 )
 
 sealed class MainPage
@@ -75,3 +88,6 @@ data class Starred(
     val data: RealmResults<Conversation>? = null,
     val selected: Int = 0
 ) : MainPage()
+
+/** On-device Finance / Passbook dashboard */
+class Finance : MainPage()

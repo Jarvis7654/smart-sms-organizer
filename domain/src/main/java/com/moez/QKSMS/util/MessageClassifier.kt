@@ -118,8 +118,10 @@ object MessageClassifier {
                 "\\bwaive.{0,10}(?:charges|fees)\\b|\\bsim card (?:suspend|deactivate)\\b)"
     )
 
-    // DLT-style transactional sender IDs used in India and similar regimes: "XY-ABCD12"
-    private val DLT_SENDER = Pattern.compile("^[A-Z]{2}[- ][A-Z0-9]{4,8}$")
+    // DLT-style sender IDs used in India (including TRAI -P/-T/-S/-G suffixes): "XY-ABCD12" or "XY-HDFCBK-S"
+    private val DLT_SENDER = Pattern.compile("^[A-Z]{2}[- ][A-Z0-9]{4,8}(?:-[PTSG])?$", Pattern.CASE_INSENSITIVE)
+    private val DLT_PROMO_SUFFIX = Pattern.compile("^[A-Z]{2}[- ][A-Z0-9]{4,8}-P$", Pattern.CASE_INSENSITIVE)
+    private val DLT_TXN_SUFFIX = Pattern.compile("^[A-Z]{2}[- ][A-Z0-9]{4,8}-[TS]$", Pattern.CASE_INSENSITIVE)
     // Alphanumeric sender (up to 11 chars, mostly uppercase) e.g. "AMAZON", "SBIIN"
     private val ALPHA_SENDER = Pattern.compile("^[A-Za-z][A-Za-z0-9]{4,10}$")
     private val NUMERIC_SENDER = Pattern.compile("^\\+?[0-9]{7,15}$")
@@ -150,6 +152,14 @@ object MessageClassifier {
         // 4. Scoring: scam phrases are heavily weighted
         if (spamHits >= 2 || (spamHits >= 1 && offerHits >= 1 && businessSender)) {
             return CATEGORY_SPAM
+        }
+
+        // Indian TRAI DLT suffix fast-paths (-P = Promotional, -T/-S = Transactional/Service)
+        if (DLT_PROMO_SUFFIX.matcher(trimmedAddress).matches() && txnHits == 0) {
+            return CATEGORY_OFFERS
+        }
+        if (DLT_TXN_SUFFIX.matcher(trimmedAddress).matches() && txnHits >= 1) {
+            return CATEGORY_TRANSACTION
         }
 
         if (txnHits >= 2 || (txnHits >= 1 && businessSender && !numericSender)) {
@@ -197,6 +207,20 @@ object MessageClassifier {
     fun extractAmount(body: String): String? {
         val m = MONEY_VALUE.matcher(body)
         return if (m.find()) m.group().trim() else null
+    }
+
+    private val BALANCE_VALUE = Pattern.compile(
+        "(?i)(?:avl\\.?\\s*bal(?:ance)?|avail(?:able)?\\s*bal(?:ance)?|bal(?:ance)?(?:\\s*is)?)\\s*[:\\-]?\\s*" +
+                "((?:rs\\.?|inr|₹|usd ?|\\$|€)\\s?[0-9]{1,3}(?:[, ][0-9]{2,3})*(?:\\.[0-9]{1,2})?)"
+    )
+
+    /**
+     * Returns the available account balance mentioned in [body] (e.g. "Rs 14,500.00"),
+     * or null when no balance figure is present.
+     */
+    fun extractBalance(body: String): String? {
+        val m = BALANCE_VALUE.matcher(body)
+        return if (m.find()) m.group(1)?.trim() else null
     }
 
     // --- coupon / offer codes ----------------------------------------------------------

@@ -29,6 +29,7 @@ import dev.octoshrimpy.quik.common.util.Colors
 import dev.octoshrimpy.quik.common.util.DateFormatter
 import dev.octoshrimpy.quik.common.util.extensions.makeToast
 import dev.octoshrimpy.quik.interactor.SyncMessages
+import dev.octoshrimpy.quik.repository.DemoDataSeeder
 import dev.octoshrimpy.quik.repository.SyncRepository
 import dev.octoshrimpy.quik.util.NightModeManager
 import dev.octoshrimpy.quik.util.Preferences
@@ -47,7 +48,8 @@ class SettingsPresenter @Inject constructor(
     private val externalNavigator: ExternalNavigator,
     private val nightModeManager: NightModeManager,
     private val prefs: Preferences,
-    private val syncMessages: SyncMessages
+    private val syncMessages: SyncMessages,
+    private val demoDataSeeder: DemoDataSeeder
 ) : QkPresenter<SettingsView, SettingsState>(SettingsState(
         nightModeId = prefs.nightMode.get()
 )) {
@@ -152,6 +154,15 @@ class SettingsPresenter @Inject constructor(
         disposables += prefs.autoDeleteOtps.asObservable()
             .subscribe { enabled -> newState { copy(autoDeleteOtpsEnabled = enabled) } }
 
+        disposables += prefs.mutePromotions.asObservable()
+            .subscribe { enabled -> newState { copy(mutePromotionsEnabled = enabled) } }
+
+        disposables += prefs.autoDeletePromotions.asObservable()
+            .subscribe { enabled -> newState { copy(autoDeletePromotionsEnabled = enabled) } }
+
+        disposables += prefs.demoSmsSeeded.asObservable()
+            .subscribe { seeded -> newState { copy(hasDemoSms = seeded || demoDataSeeder.hasDemoData()) } }
+
         disposables += syncRepo.syncProgress
                 .sample(16, TimeUnit.MILLISECONDS)
                 .distinctUntilChanged()
@@ -231,6 +242,22 @@ class SettingsPresenter @Inject constructor(
 
                         R.id.autoDeleteOtps -> prefs.autoDeleteOtps.set(!prefs.autoDeleteOtps.get())
 
+                        R.id.mutePromotions -> prefs.mutePromotions.set(!prefs.mutePromotions.get())
+
+                        R.id.autoDeletePromotions -> prefs.autoDeletePromotions.set(!prefs.autoDeletePromotions.get())
+
+                        R.id.demoSms -> {
+                            if (demoDataSeeder.hasDemoData()) {
+                                view.showRemoveDemoDialog()
+                            } else {
+                                demoDataSeeder.seedDemoData()
+                                newState { copy(hasDemoSms = true) }
+                                context.makeToast(R.string.demo_sms_loaded_toast)
+                            }
+                        }
+
+                        R.id.replayTutorial -> navigator.showOnboarding()
+
                         R.id.sync -> syncMessages.execute(Unit)
 
                         R.id.about -> view.showAbout()
@@ -282,4 +309,10 @@ class SettingsPresenter @Inject constructor(
             .subscribe(prefs.messageLinkHandling::set)
     }
 
+
+    fun confirmRemoveDemoSms() {
+        demoDataSeeder.clearDemoData()
+        newState { copy(hasDemoSms = false) }
+        context.makeToast(R.string.demo_sms_removed_toast)
+    }
 }

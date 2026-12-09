@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QUIK.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.worker
 
@@ -116,10 +116,13 @@ class ReceiveSmsWorker(appContext: Context, workerParams: WorkerParameters)
 
         // Smart inbox auto-organization: classify by latest message, unless the user set
         // a "move future SMS" rule for this conversation
-        if (prefs.autoOrganize.get()) {
+        val resolvedCategory = if (prefs.autoOrganize.get()) {
             val category = conversation.categoryOverride
                 ?: MessageClassifier.classify(message.address, message.getText())
             conversationRepo.setCategory(message.threadId, category)
+            category
+        } else {
+            conversation.category
         }
 
         // SMS Organizer style popup: verification codes and offer/coupon codes are copied
@@ -154,9 +157,18 @@ class ReceiveSmsWorker(appContext: Context, workerParams: WorkerParameters)
             conversationRepo.markUnarchived(listOf(conversation.id))
         }
 
-        // update/create notification
-        Timber.v("update/create notification")
-        notificationManager.update(conversation.id)
+        // SMS Organizer style: silence notifications for Offers & Spam when mutePromotions is enabled
+        val suppressPromoNotification = prefs.autoOrganize.get() &&
+            prefs.mutePromotions.get() &&
+            (resolvedCategory == MessageClassifier.CATEGORY_OFFERS ||
+                resolvedCategory == MessageClassifier.CATEGORY_SPAM)
+
+        if (!suppressPromoNotification) {
+            Timber.v("update/create notification")
+            notificationManager.update(conversation.id)
+        } else {
+            Timber.v("notification muted for promotional/spam category")
+        }
 
         // update shortcuts
         Timber.v("update shortcuts")

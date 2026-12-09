@@ -191,6 +191,17 @@ class SettingsController : QkController<SettingsControllerBinding, SettingsView,
 
         binding.autoDeleteOtps.checkbox?.isChecked = state.autoDeleteOtpsEnabled
 
+        binding.mutePromotions.checkbox?.isChecked = state.mutePromotionsEnabled
+
+        binding.autoDeletePromotions.checkbox?.isChecked = state.autoDeletePromotionsEnabled
+
+        binding.demoSms.title = context.getString(
+            if (state.hasDemoSms) R.string.settings_remove_demo_title else R.string.settings_load_demo_title
+        )
+        binding.demoSms.summary = context.getString(
+            if (state.hasDemoSms) R.string.settings_remove_demo_summary else R.string.settings_load_demo_summary
+        )
+
         when (state.syncProgress) {
             is SyncRepository.SyncProgress.Idle -> binding.syncingProgress.isVisible = false
 
@@ -245,6 +256,16 @@ class SettingsController : QkController<SettingsControllerBinding, SettingsView,
         router.pushController(RouterTransaction.with(ThemePickerController())
                 .pushChangeHandler(QkChangeHandler())
                 .popChangeHandler(QkChangeHandler()))
+    }
+
+    override fun showRemoveDemoDialog() {
+        val act = activity ?: return
+        androidx.appcompat.app.AlertDialog.Builder(act)
+            .setTitle(R.string.demo_remove_confirm_title)
+            .setMessage(R.string.demo_remove_confirm_message)
+            .setPositiveButton(android.R.string.ok) { _, _ -> presenter.confirmRemoveDemoSms() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun showAbout() {

@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.common
 
@@ -43,6 +43,7 @@ import dev.octoshrimpy.quik.manager.ReferralManager
 import dev.octoshrimpy.quik.migration.QkMigration
 import dev.octoshrimpy.quik.migration.QkRealmMigration
 import dev.octoshrimpy.quik.util.NightModeManager
+import dev.octoshrimpy.quik.util.Preferences
 import dev.octoshrimpy.quik.worker.HousekeepingWorker
 import io.realm.Realm
 import io.realm.RealmConfiguration
@@ -77,6 +78,8 @@ class QKApplication : Application(), HasActivityInjector, HasBroadcastReceiverIn
     lateinit var referralManager: ReferralManager
     @Inject
     lateinit var workerFactory: WorkerFactory
+    @Inject
+    lateinit var prefs: Preferences
 
     override fun onCreate() {
         super.onCreate()
@@ -140,6 +143,9 @@ class QKApplication : Application(), HasActivityInjector, HasBroadcastReceiverIn
 
         // register, or re-register, the reminder due-soon notification worker
         dev.octoshrimpy.quik.worker.ReminderNotifyWorker.schedule()
+
+        // register, or re-register, the scheduled automatic backup worker
+        dev.octoshrimpy.quik.worker.AutoBackupWorker.schedule(prefs.autoBackupFrequency.get())
     }
 
     override fun activityInjector(): AndroidInjector<Activity> {

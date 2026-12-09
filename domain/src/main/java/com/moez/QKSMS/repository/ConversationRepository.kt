@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.repository
 
@@ -30,7 +30,8 @@ interface ConversationRepository {
     fun getConversations(
         unreadAtTop: Boolean,
         archived: Boolean = false,
-        category: Int = dev.octoshrimpy.quik.util.MessageClassifier.CATEGORY_ALL
+        category: Int = dev.octoshrimpy.quik.util.MessageClassifier.CATEGORY_ALL,
+        unreadOnly: Boolean = false
     ): RealmResults<Conversation>
 
     fun setCategory(threadId: Long, category: Int, alsoForFuture: Boolean = false)

@@ -164,6 +164,12 @@ class Preferences @Inject constructor(
     // Timestamp (epoch ms) of the most recent completed backup
     val lastBackupTime = rxPrefs.getLong("lastBackupTime", 0L)
 
+    // First-launch onboarding tutorial state
+    val hasCompletedOnboarding = rxPrefs.getBoolean("hasCompletedOnboarding", false)
+
+    // Whether tutorial/demo SMS are currently seeded in Realm
+    val demoSmsSeeded = rxPrefs.getBoolean("demoSmsSeeded", false)
+
     init {
         // Migrate from old night mode preference to new one, now that we support android Q night mode
         val nightModeSummary = rxPrefs.getInteger("nightModeSummary")

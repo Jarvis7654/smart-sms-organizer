@@ -14,7 +14,7 @@
  * GNU General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ * along with QKSMS.  If not, see <http://www.gnu.org/licenses/>.
  */
 package dev.octoshrimpy.quik.feature.settings
 
@@ -56,5 +56,6 @@ data class SettingsState(
     val autoDeleteOtpsEnabled: Boolean = false,
     val mutePromotionsEnabled: Boolean = true,
     val autoDeletePromotionsEnabled: Boolean = false,
+    val hasDemoSms: Boolean = false,
     val syncProgress: SyncRepository.SyncProgress = SyncRepository.SyncProgress.Idle
 )

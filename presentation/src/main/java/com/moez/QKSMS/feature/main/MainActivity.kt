@@ -71,6 +71,7 @@ import dev.octoshrimpy.quik.databinding.MainSyncingBinding
 import dev.octoshrimpy.quik.feature.changelog.ChangelogDialog
 import dev.octoshrimpy.quik.feature.conversations.ConversationItemTouchCallback
 import dev.octoshrimpy.quik.feature.conversations.ConversationsAdapter
+import dev.octoshrimpy.quik.feature.onboarding.OnboardingActivity
 import dev.octoshrimpy.quik.manager.ChangelogManager
 import dev.octoshrimpy.quik.repository.SyncRepository
 import io.reactivex.Observable
@@ -87,6 +88,7 @@ class MainActivity : QkThemedActivity(), MainView {
     @Inject lateinit var conversationsAdapter: ConversationsAdapter
     @Inject lateinit var drawerBadgesExperiment: DrawerBadgesExperiment
     @Inject lateinit var remindersAdapter: RemindersAdapter
+    @Inject lateinit var financeAdapter: FinanceAdapter
     @Inject lateinit var searchAdapter: SearchAdapter
     @Inject lateinit var itemTouchCallback: ConversationItemTouchCallback
     @Inject lateinit var viewModelFactory: ViewModelProvider.Factory
@@ -133,6 +135,8 @@ class MainActivity : QkThemedActivity(), MainView {
     override val reminderDismissIntent: Subject<Long> = PublishSubject.create()
     override val reminderCreatedIntent: Subject<Triple<String, String, Long>> = PublishSubject.create()
     override val moveToCategoryIntent: Subject<Triple<List<Long>, Int, Boolean>> = PublishSubject.create()
+    override val unreadFilterToggleIntent by lazy { binding.chipUnread.clicks() }
+    override val bottomNavIntent: Subject<Int> = PublishSubject.create()
 
     /** The organizer tabs in display order, with their classifier category ids */
     private val tabs by lazy {
@@ -214,6 +218,17 @@ class MainActivity : QkThemedActivity(), MainView {
                 .autoDisposable(scope())
                 .subscribe { categorySelectedIntent.onNext(tabCategories[index]) }
         }
+
+        // First-launch tutorial with optional demo SMS
+        if (!prefs.hasCompletedOnboarding.get()) {
+            startActivity(Intent(this, OnboardingActivity::class.java))
+        }
+
+        // Bottom Navigation Bar clicks
+        binding.navMessages.clicks().autoDisposable(scope()).subscribe { bottomNavIntent.onNext(MainViewModel.BOTTOM_MESSAGES) }
+        binding.navFinance.clicks().autoDisposable(scope()).subscribe { bottomNavIntent.onNext(MainViewModel.BOTTOM_FINANCE) }
+        binding.navReminders.clicks().autoDisposable(scope()).subscribe { bottomNavIntent.onNext(MainViewModel.BOTTOM_REMINDERS) }
+        binding.navOffers.clicks().autoDisposable(scope()).subscribe { bottomNavIntent.onNext(MainViewModel.BOTTOM_OFFERS) }
 
         // Reminder dismiss from the Upcoming tab
         remindersAdapter.dismissClicks
@@ -335,6 +350,7 @@ class MainActivity : QkThemedActivity(), MainView {
             state.page is Inbox || state.page is Archived
         }
         searchAdapter.emptyView = binding.empty.takeIf { state.page is Searching }
+        financeAdapter.emptyView = binding.empty.takeIf { state.page is Finance }
 
         when (state.page) {
             is Inbox -> {
@@ -376,6 +392,16 @@ class MainActivity : QkThemedActivity(), MainView {
                 remindersAdapter.data = state.reminders
                 itemTouchHelper.attachToRecyclerView(null)
                 binding.empty.setText(R.string.upcoming_empty)
+            }
+
+            is Finance -> {
+                showBackButton(false)
+                title = getString(R.string.finance_title)
+                if (binding.recyclerView.adapter !== financeAdapter)
+                    binding.recyclerView.adapter = financeAdapter
+                financeAdapter.submitSummary(state.financeSummary)
+                itemTouchHelper.attachToRecyclerView(null)
+                binding.empty.setText(R.string.finance_empty)
             }
 
             is Starred -> {
@@ -486,6 +512,35 @@ class MainActivity : QkThemedActivity(), MainView {
             chip.setBackgroundTint(if (selected) selectedColor else Color.TRANSPARENT)
             chip.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
             chip.setTextColor(if (selected) selectedColor else secondaryText)
+        }
+
+        // Unread filter chip styling
+        binding.chipUnread.setBackgroundTint(if (state.unreadOnly) selectedColor else Color.TRANSPARENT)
+        binding.chipUnread.setTypeface(null, if (state.unreadOnly) Typeface.BOLD else Typeface.NORMAL)
+        binding.chipUnread.setTextColor(if (state.unreadOnly) selectedColor else secondaryText)
+
+        // Bottom Navigation Bar styling & visibility (hide while searching or multi-selecting)
+        val showBottomNav = state.page !is Searching &&
+            !(state.page is Inbox && state.page.selected > 0) &&
+            !(state.page is Archived && state.page.selected > 0)
+        binding.bottomNavBar.setVisible(showBottomNav)
+
+        val activeBottom = when {
+            state.page is Finance -> MainViewModel.BOTTOM_FINANCE
+            state.page is Upcoming -> MainViewModel.BOTTOM_REMINDERS
+            state.page is Inbox && state.page.category == MessageClassifier.CATEGORY_OFFERS -> MainViewModel.BOTTOM_OFFERS
+            else -> MainViewModel.BOTTOM_MESSAGES
+        }
+        val bottomTabs = listOf(
+            binding.navMessages to MainViewModel.BOTTOM_MESSAGES,
+            binding.navFinance to MainViewModel.BOTTOM_FINANCE,
+            binding.navReminders to MainViewModel.BOTTOM_REMINDERS,
+            binding.navOffers to MainViewModel.BOTTOM_OFFERS
+        )
+        bottomTabs.forEach { (tv, tabId) ->
+            val active = tabId == activeBottom
+            tv.setTextColor(if (active) selectedColor else secondaryText)
+            tv.setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 

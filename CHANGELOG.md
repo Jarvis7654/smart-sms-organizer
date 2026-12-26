@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.2.0 (Play Protect & Release Hardening)
+### Changed
+- **Unique `applicationId` (`com.jarvis7654.smartsmsorganizer`):** Migrated away from upstream `dev.octoshrimpy.quik` so signed releases have a distinct identity for Google Play Protect appeals and Google Play distribution (requires a fresh install when upgrading from v3.1.0).
+- **Hardened manifest permissions:** Removed `CALL_PHONE` (call actions safely open the system dialer via `ACTION_DIAL`), scoped `WRITE_EXTERNAL_STORAGE` to `maxSdkVersion="28"`, and removed deprecated `requestLegacyExternalStorage="true"`.
+- **Widget & shortcut package compatibility:** Updated `shortcuts.xml`, `WidgetManagerImpl`, `StartActivityFromWidgetReceiver`, and `PRIVACY` so widgets and app shortcuts work cleanly with the new `applicationId`.
+- **Docs:** Added Google Play Protect Enhanced Fraud Protection install guidance (ADB, Obtainium, and Play Protect appeal readiness) and fixed UTF-8 characters in `README.md`.
+
 ## v3.1.0
 ### Fixed
 - **Sync no longer wipes organizer state:** categories, "move future SMS" rules, starred messages, drafts, and demo threads now survive a re-sync (they live only in the app database, so sync carries them over).

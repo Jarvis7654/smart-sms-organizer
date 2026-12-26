@@ -1,5 +1,7 @@
-# Google Play Privacy Policy
+# Privacy Policy
 
-I do not collect data. This applies to the following apps:
+Smart SMS Organizer (`com.jarvis7654.smartsmsorganizer`) is 100% offline and does not collect, transmit, or share any personal data, SMS messages, OTPs, contacts, or financial summaries.
 
-* https://play.google.com/store/apps/details?id=dev.octoshrimpy.quik
+* `android.permission.INTERNET` is not requested in the app manifest.
+* All message classification, Finance Passbook aggregation, reminders, and local backups stay strictly on your device.
+* Applies to: `com.jarvis7654.smartsmsorganizer` (https://github.com/Jarvis7654/smart-sms-organizer)
